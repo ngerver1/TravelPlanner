@@ -14,6 +14,8 @@ export interface Env {
   AI_MODEL: string;
   GITHUB_TOKEN: string;
   GIST_ID: string;
+  /** Tests only: how long to wait before checking the email landed. */
+  SETTLE_MS?: number;
   ALLOWED_SENDERS: string; // comma-separated, e.g. "me@gmail.com, other@example.com"
 }
 
@@ -217,20 +219,26 @@ async function tripInfo(env: Env): Promise<{ start?: string; end?: string; curre
 
 async function addToInbox(env: Env, entry: InboxEntry): Promise<void> {
   if (!env.GITHUB_TOKEN || !env.GIST_ID) throw new Error('GITHUB_TOKEN or GIST_ID not set');
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // The Gist can't refuse a save made on top of an old copy, so if the app (or another email) saves the inbox at
+  // the same moment, this email could be dropped. So: add it, wait a moment, check it's there, re-add if not.
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const gist = await (await gh(env)).json() as { files?: Record<string, { content?: string; truncated?: boolean; raw_url?: string }> };
-      const f = gist.files?.[INBOX];
-      let current: InboxEntry[] = [];
-      if (f) {
-        const body = f.truncated && f.raw_url ? await (await fetch(f.raw_url)).text() : f.content || '';
-        try { current = normalizeInbox(JSON.parse(body)); } catch { current = []; }
-      }
+      const current = await readInbox(env);
+      if (current.some((e) => e.id === entry.id)) return; // landed
       const entries = [...current, entry].slice(-KEEP);
       await gh(env, { method: 'PATCH', body: JSON.stringify({ files: { [INBOX]: { content: JSON.stringify({ entries }, null, 1) } } }) });
-      return;
-    } catch (e) {
-      if (attempt === 1) throw e;
-    }
+      await new Promise((r) => setTimeout(r, env.SETTLE_MS ?? 2000 + Math.random() * 1500));
+    } catch (e) { lastError = e; }
   }
+  if ((await readInbox(env).catch(() => [])).some((e) => e.id === entry.id)) return;
+  throw lastError ?? new Error('Couldn’t save the email to the inbox');
+}
+
+async function readInbox(env: Env): Promise<InboxEntry[]> {
+  const gist = await (await gh(env)).json() as { files?: Record<string, { content?: string; truncated?: boolean; raw_url?: string }> };
+  const f = gist.files?.[INBOX];
+  if (!f) return [];
+  const body = f.truncated && f.raw_url ? await (await fetch(f.raw_url)).text() : f.content || '';
+  try { return normalizeInbox(JSON.parse(body)); } catch { return []; }
 }

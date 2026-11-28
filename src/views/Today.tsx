@@ -49,7 +49,7 @@ export function TodayPage({ doc, dv, which, onWhich, actions }: {
   const x = dv.info[date];
   const rows = agenda(doc, dv, date);
   const now = nowHM();
-  const firstUpcoming = isToday ? rows.findIndex((r) => r.approx || rowMinutes(r) >= now) : -1;
+  const firstUpcoming = isToday ? rows.findIndex((r) => rowMinutes(r) >= now) : -1;
   const after = nextDay(dv, date);
   const heads = [...problems(dv, date), ...(after ? problems(dv, after) : [])];
   const leftover = doc.tasks.filter((t) => !t.date && !t.done);

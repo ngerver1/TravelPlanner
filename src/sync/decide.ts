@@ -9,6 +9,13 @@ export function decide(localRev: number, remoteRev: number, dirty: boolean): Syn
   return dirty ? 'conflict' : 'pull';
 }
 
+/**
+ * Did another device save over our last save? Both counted the same save number, but the Gist's copy isn't
+ * the one we were last in step with (its edit time differs). Treat it as a conflict so nothing is lost.
+ */
+export const diverged = (localRev: number, remote: { rev: number; updatedAt: number } | null, syncedAt: number | null) =>
+  !!remote && syncedAt != null && remote.rev === localRev && remote.updatedAt !== syncedAt;
+
 /** Has this doc changed since it was last in step with the Gist? */
 export const isDirty = (doc: { updatedAt: number }, syncedAt: number | null) => syncedAt == null ? doc.updatedAt > 0 : doc.updatedAt > syncedAt;
 

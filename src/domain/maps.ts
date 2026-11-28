@@ -42,9 +42,18 @@ export function placeQuery(place: Place | undefined, title: string, area?: strin
   return bits.join(', ');
 }
 
+/** A link that's safe to open: http(s) only; a bare "www.example.com" gets https://. Anything else: undefined. */
+export function webHref(raw: string | undefined): string | undefined {
+  const s = (raw || '').trim();
+  if (/^https?:\/\/[^\s]+$/i.test(s)) return s;
+  if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(s)) return 'https://' + s;
+  return undefined;
+}
+
 /** "Open in Google Maps": the pasted link if there is one, else a search. */
 export function mapsLink(place: Place | undefined, title: string, area?: string): string {
-  if (place?.mapsUrl) return place.mapsUrl;
+  const own = webHref(place?.mapsUrl);
+  if (own) return own;
   const p = new URLSearchParams({ api: '1', query: placeQuery(place, title, area) });
   if (place?.googlePlaceId) p.set('query_place_id', place.googlePlaceId);
   return `https://www.google.com/maps/search/?${p}`;

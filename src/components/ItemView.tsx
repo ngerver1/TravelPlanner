@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { fmt } from '../domain/dates';
 import { CATEGORIES, MEAL_LABEL, SLOT_LABEL } from '../domain/constants';
-import { mapsLink, placeQuery } from '../domain/maps';
+import { mapsLink, placeQuery, webHref } from '../domain/maps';
 import { GoogleMap } from './GoogleMap';
 import { fmtPrice } from '../domain/money';
 import type { Item, Status, TransportLeg } from '../domain/types';
@@ -51,7 +51,7 @@ export function ItemView({ item, location, colorOf, onEdit, onMove, onStatus, on
       <div className="iv-links">
         <LocalButton label="Show local" data={cardFor(p?.name || item.title, item.local, { phone: item.phone, pos: p?.lat != null ? { lat: p.lat, lng: p.lng! } : null, context: `${p?.address || ''} ${location?.name || ''}` })} />
         <a className="btn" href={mapsLink(p, item.title, location?.name)} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>
-        {item.link && <a className="btn" href={item.link} target="_blank" rel="noreferrer">{host(item.link)} ↗</a>}
+        {webHref(item.link) && <a className="btn" href={webHref(item.link)} target="_blank" rel="noreferrer">{host(webHref(item.link)!)} ↗</a>}
       </div>
       <GoogleMap query={placeQuery(p, item.title, location?.name)} title={`Map of ${item.title}`} />
       <div className="iv-rows">
@@ -89,7 +89,7 @@ export function ItemView({ item, location, colorOf, onEdit, onMove, onStatus, on
         {item.cuisine && <Row label="Cuisine">{item.cuisine}</Row>}
         {item.meals?.length ? <Row label="Good for">{item.meals.map((m) => MEAL_LABEL[m]).join(', ')}</Row> : null}
         {item.booking && <Row label="Booking"><Linkified text={item.booking} /></Row>}
-        {item.link && <Row label="Link"><a href={item.link} target="_blank" rel="noreferrer" className="iv-url">{item.link}</a></Row>}
+        {webHref(item.link) && <Row label="Link"><a href={webHref(item.link)} target="_blank" rel="noreferrer" className="iv-url">{item.link}</a></Row>}
         {item.notes && <Row label="Notes"><span className="pre"><Linkified text={item.notes} /></span></Row>}
       </div>
     </Modal>

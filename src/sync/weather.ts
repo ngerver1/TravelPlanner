@@ -16,6 +16,7 @@ let cache: Cache = read<Cache>(STORE, {});
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((f) => f());
 let busy = false;
+let queued: { doc: TripDoc; ids: Set<string> } | null = null;
 
 /** A place without a map position: look its name up once (Open-Meteo's free place search). */
 async function lookUp(name: string): Promise<{ lat: number; lng: number } | null> {
@@ -32,8 +33,9 @@ async function lookUp(name: string): Promise<{ lat: number; lng: number } | null
 const near = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => Math.abs(a.lat - b.lat) < 0.02 && Math.abs(a.lng - b.lng) < 0.02;
 
 /** Refresh the forecasts for these places if they're missing, old, or the place has moved. */
-export async function refreshWeather(doc: TripDoc, locIds: string[]) {
-  if (busy || !navigator.onLine) return;
+export async function refreshWeather(doc: TripDoc, locIds: string[]): Promise<void> {
+  if (!navigator.onLine) return;
+  if (busy) { queued = { doc, ids: new Set([...(queued?.ids ?? []), ...locIds]) }; return; }
   busy = true;
   try {
     const want: { id: string; lat: number; lng: number }[] = [];
@@ -56,7 +58,11 @@ export async function refreshWeather(doc: TripDoc, locIds: string[]) {
     // Keep only places still in the trip.
     for (const k of Object.keys(next)) if (!doc.locations.some((l) => l.id === k)) delete next[k];
     cache = next; write(STORE, cache); emit();
-  } catch { /* offline or the service is down: keep what we have */ } finally { busy = false; }
+  } catch { /* offline or the service is down: keep what we have */ } finally {
+    busy = false;
+    // Places asked for while this was running (e.g. you opened another screen).
+    if (queued) { const q = queued; queued = null; void refreshWeather(q.doc, [...q.ids]); }
+  }
 }
 
 /** Forecasts for these places (from this device), refreshed in the background when due. */

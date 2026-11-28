@@ -1,10 +1,9 @@
 import { addDays, diffDays, fmtLong, fmtShort } from '../domain/dates';
-import { Icon } from './Icons';
-import { flightLabel, nightsOf, type Derived } from '../domain/derive';
+import { nightsOf, type Derived } from '../domain/derive';
 import type { Flight, Stay, Status } from '../domain/types';
 import { LocChip, StatusPill } from './ui';
 import { MapLink } from './ItemCard';
-import { mapsLink } from '../domain/maps';
+import { mapsLink, webHref } from '../domain/maps';
 import { fmtPrice } from '../domain/money';
 
 export interface PanelActions {
@@ -55,7 +54,7 @@ export function StaysPanel({ dv, actions }: { dv: Derived; actions: PanelActions
           {(s.price || s.cost || s.conf || s.link) && (
             <div className="card-row small muted">
               <span>{[s.price ? fmtPrice(s.price) : s.cost, s.conf && `#${s.conf}`].filter(Boolean).join(' · ')}</span>
-              {s.link && <a href={s.link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="lnk">link ↗</a>}
+              {webHref(s.link) && <a href={webHref(s.link)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="lnk">link ↗</a>}
             </div>
           )}
         </div>
@@ -64,22 +63,3 @@ export function StaysPanel({ dv, actions }: { dv: Derived; actions: PanelActions
   );
 }
 
-export function FlightsPanel({ dv, actions }: { dv: Derived; actions: PanelActions }) {
-  const { flights } = dv;
-  return (
-    <div className="panel-body">
-      <div className="panel-actions"><button className="btn primary" onClick={() => actions.addFlight()}>+ Add flight</button></div>
-      {flights.length === 0 && <p className="muted small">No flights yet. Times are local to each airport; an overnight flight shows on both days.</p>}
-      {flights.map((f) => (
-        <div key={f.id} className="card" onClick={() => actions.openFlight(f)}>
-          <div className="card-row"><b><Icon name="flight" /> {flightLabel(f)} {f.from || '?'} → {f.to || '?'}</b><StatusPill small value={f.status} onChange={(s) => actions.patchFlight(f.id, { status: s })} /></div>
-          <div className="card-row muted small">
-            <span>{f.airline}</span>
-            <span>{fmtLong(f.depDate)} {f.depTime} → {f.arrDate && f.arrDate !== f.depDate ? fmtShort(f.arrDate) + ' ' : ''}{f.arrTime}</span>
-          </div>
-          {(f.conf || f.price) && <div className="card-row small muted"><span>{[f.price && fmtPrice(f.price), f.conf && `#${f.conf}`].filter(Boolean).join(' · ')}</span></div>}
-        </div>
-      ))}
-    </div>
-  );
-}

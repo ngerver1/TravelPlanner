@@ -17,7 +17,7 @@ beforeEach(() => {
 
 const env = (ai?: (input: unknown) => unknown): Env => ({
   AI: { run: vi.fn(async (_m: string, input: unknown) => { if (!ai) throw new Error('quota'); return ai(input); }) } as unknown as Ai,
-  AI_MODEL: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', GITHUB_TOKEN: 'ghp_test', GIST_ID: 'G1', ALLOWED_SENDERS: `${ME.toUpperCase()}, other@example.com`,
+  AI_MODEL: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', GITHUB_TOKEN: 'ghp_test', GIST_ID: 'G1', ALLOWED_SENDERS: `${ME.toUpperCase()}, other@example.com`, SETTLE_MS: 0,
 });
 function msg(from: string, subject: string, body: string, html = false) {
   const raw = [`From: ${from}`, `To: trips@aleagueapart.com`, `Subject: ${subject}`, 'MIME-Version: 1.0',
@@ -122,5 +122,26 @@ describe('who may send', () => {
     expect(senderAllowed('someone+me@gmail.com', list)).toBe(false);
     expect(senderAllowed('me@googlemail.com', list)).toBe(false);
     expect(senderAllowed('me@gmail.com', '')).toBe(false);
+  });
+});
+
+describe('saving to the inbox when something else saves at the same moment', () => {
+  it('re-adds an email that a simultaneous save dropped', async () => {
+    // Right after our save, the app saves its own copy (from before the email arrived) over it, once.
+    let clobbered = false;
+    const orig = globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const r = await orig(url, init);
+      if (init?.method === 'PATCH' && !clobbered) { clobbered = true; gist.content = JSON.stringify({ entries: [] }); }
+      return r;
+    }));
+    await worker.email(msg(ME, 'Your booking', 'Booking reference: ABC123. Hotel X, check in 25 Jan 2027').m, env());
+    expect(inbox()).toHaveLength(1);
+    expect(patches).toBe(2);
+  });
+  it('doesn’t add the same email twice', async () => {
+    await worker.email(msg(ME, 'Your booking', 'Booking reference: ABC123').m, env());
+    expect(inbox()).toHaveLength(1);
+    expect(patches).toBe(1);
   });
 });

@@ -322,6 +322,28 @@ Forecasts come from **Open-Meteo** (free, no key or account). They show on **Tod
   with none is looked up by name once (Open-Meteo's place search).
 - The last forecast is kept on the device, so it still shows offline (with "as of …" once it's old).
 
+## Before you fly: a 10-minute check on your phone
+
+Do this once in the home-screen app, a week or so before the trip:
+
+1. **Version:** More → About this app shows the latest version (tap Check for updates).
+2. **Sync:** More → the sync section says Saved; make a small edit on the laptop and see it arrive on the phone.
+3. **Google:** Plan → Map shows your pins on a Google map; Find on map works in an editor.
+4. **Inbox:** forward one booking email to trips@aleagueapart.com; it appears in More → Inbox within a minute.
+5. **Local card:** tap 文 on your first hotel; the card fills the screen, stays on, and closes with Back.
+6. **Offline:** aeroplane mode, close the app, open it: Today, your bookings and the 文 card all work.
+7. **Weather:** a place's page shows its 7-day forecast (once within ~16 days of the trip).
+
+## Privacy and security, in short
+
+- **Your trip lives in a secret Gist.** "Secret" means unlisted: anyone who has its link can read it (the whole
+  trip, and the Google Maps key you chose to sync). Don't share the Gist link or ID with anyone.
+- **The GitHub token** stays in each browser only, is sent only to GitHub (in the login header), and is never
+  saved in the trip, the Gist or exports.
+- **The email inbox** only accepts mail from your own address. A sender address can be faked, so in theory a
+  stranger could put an email in your Inbox, but nothing enters the trip until you review it.
+- **Links** in the trip only open if they're web links (http/https), whatever a trip file contains.
+
 ## Install on your phone and use it offline
 
 Once installed, the app opens from your home screen like a normal app and shows your whole trip

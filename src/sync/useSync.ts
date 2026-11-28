@@ -4,7 +4,7 @@
 // - On open, on focus and when back online, the Gist is checked (ETag: unchanged = cheap 304).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TripDoc } from '../domain/types';
-import { decide, isDirty, restoreDropped } from './decide';
+import { decide, diverged, isDirty, restoreDropped } from './decide';
 import { SyncError, createGist, readGist, writeGist, checkToken, listTripGists, updateInbox, type GistInfo } from './gist';
 import type { InboxEntry } from '../domain/inbox';
 
@@ -86,6 +86,7 @@ export function useSync({ doc, load, setRev }: { doc: TripDoc; load: (d: TripDoc
           if (restored !== local) { load(restored); docRef.current = restored; local = restored; }
         }
         const dirty = isDirty(local, metaRef.current.syncedAt);
+        if (diverged(local.rev, remote, metaRef.current.syncedAt)) { setConflict({ remote: remote! }); setStatus('conflict'); return; }
         // An empty Gist (just created elsewhere, or emptied) takes this device's trip.
         const action = remote === null && !got.notModified ? (dirty || local.updatedAt > 0 ? 'push' : 'noop') : decide(local.rev, remoteRev, dirty);
         if (action === 'conflict') {

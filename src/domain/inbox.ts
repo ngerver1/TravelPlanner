@@ -144,7 +144,6 @@ export function summariseCancel(text: string, ctx: DateContext = {}): string | u
   if (!parts.length && nonRefundable) parts.push('Non-refundable');
   return parts.length ? parts.join(' · ') : undefined;
 }
-export const findCancel = summariseCancel;
 
 /**
  * Fill gaps in what was read, from rules over the email text and its links. Shared details (reference,
@@ -335,7 +334,7 @@ export function normalizeInbox(raw: unknown): InboxEntry[] {
       text: s(e.text), ...(s(e.note) ? { note: s(e.note) } : {}),
       ...(Array.isArray(e.links) ? { links: (e.links as unknown[]).map(o).filter((l) => /^https?:\/\//.test(s(l.url))).map((l) => ({ url: s(l.url), text: s(l.text) || s(l.url) })).slice(0, 12) } : {}),
     };
-  }).filter((e) => e.receivedAt || e.subject || e.text);
+  }).filter((e, i, all) => (e.receivedAt || e.subject || e.text) && all.findIndex((x) => x.id === e.id) === i);
 }
 
 // ---------- matching to what's already in the trip ----------

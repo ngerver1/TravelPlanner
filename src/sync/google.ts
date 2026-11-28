@@ -16,7 +16,6 @@ let tripKey = '';
 export function setTripGoogleKey(k: string | undefined) { tripKey = (k || '').trim(); }
 /** The key in use: this device's own, else the trip's. */
 export const getGoogleKey = () => deviceGoogleKey() || tripKey;
-export const googleKeySource = (): 'device' | 'trip' | '' => (deviceGoogleKey() ? 'device' : tripKey ? 'trip' : '');
 export const hasGoogle = () => !!getGoogleKey();
 
 type W = Window & { gm_authFailure?: () => void; __tpMapsReady?: () => void };

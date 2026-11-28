@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { webHref } from '../domain/maps';
 import { fmtLong } from '../domain/dates';
 import { bookingTitle, findExisting, type Booking, type BookingType, type InboxEntry, type Match } from '../domain/inbox';
 import { fmtPrice } from '../domain/money';
@@ -73,8 +74,8 @@ function Entry({ e, doc, actions }: { e: InboxEntry; doc: TripDoc; actions: Inbo
               {(b.localName || b.localAddress) && <div className="small ie-local"><span className="lb-glyph" lang="ja">文</span> {[b.localName, b.localAddress].filter(Boolean).join(' · ')}</div>}
               {b.phone && <div className="small muted">Tel {b.phone}</div>}
               {(b.link || b.mapsUrl) && <div className="small row gap">
-                {b.link && <a href={b.link} target="_blank" rel="noreferrer">{hostOf(b.link)} ↗</a>}
-                {b.mapsUrl && <a href={b.mapsUrl} target="_blank" rel="noreferrer">Google Maps ↗</a>}
+                {webHref(b.link) && <a href={webHref(b.link)} target="_blank" rel="noreferrer">{hostOf(webHref(b.link)!)} ↗</a>}
+                {webHref(b.mapsUrl) && <a href={webHref(b.mapsUrl)} target="_blank" rel="noreferrer">Google Maps ↗</a>}
               </div>}
               {m && <div className="small ie-match">Matches <b>{m.label}</b> already in your trip</div>}
             </div>
@@ -101,7 +102,7 @@ function Entry({ e, doc, actions }: { e: InboxEntry; doc: TripDoc; actions: Inbo
       {e.links && e.links.length > 0 && (
         <div className="ie-links small">
           <span className="muted">Links in the email:</span>
-          {e.links.slice(0, 6).map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer">{l.text} ↗</a>)}
+          {e.links.slice(0, 6).map((l) => <a key={l.url} href={webHref(l.url)} target="_blank" rel="noreferrer">{l.text} ↗</a>)}
         </div>
       )}
       {e.text && (

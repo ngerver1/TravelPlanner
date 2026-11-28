@@ -3,6 +3,7 @@ import { isDate, isTime } from './dates';
 import { uid } from './ids';
 import { isCurrency, parseCost } from './money';
 import { cleanPhone, toLocal } from './local';
+import { webHref } from './maps';
 import { CATEGORIES, MEALS, SIZES, SLOTS, STATUSES } from './constants';
 import type {
   ActivityCategory, DayOverride, Flight, Item, Location, Meal, Money, Place, Placement, Rates, Slot, Status, Stay, Task, TransportLeg, TripDoc,
@@ -51,7 +52,7 @@ export function normPlace(v: unknown): Place | undefined {
   if (optStr(v.address)) p.address = str(v.address);
   if (num(v.lat) != null && num(v.lng) != null) { p.lat = num(v.lat); p.lng = num(v.lng); }
   if (optStr(v.googlePlaceId)) p.googlePlaceId = str(v.googlePlaceId);
-  if (optStr(v.mapsUrl)) p.mapsUrl = str(v.mapsUrl);
+  const maps = webHref(str(v.mapsUrl)); if (maps) p.mapsUrl = maps;
   if (!name && !p.address && !p.mapsUrl && p.lat == null) return undefined;
   return p;
 }
@@ -168,7 +169,7 @@ export function normalizeDoc(raw: unknown): TripDoc {
       status: status(s.status),
       conf: str(s.conf),
       cost: str(s.cost),
-      link: str(s.link),
+      link: webHref(str(s.link)) ?? '',
       notes: str(s.notes),
     };
     const lid = locOk(s.locationId);
@@ -204,7 +205,7 @@ export function normalizeDoc(raw: unknown): TripDoc {
     const place = normPlace(i.place);
     if (place) item.place = place;
     withLocal(item, i);
-    if (optStr(i.link)) item.link = str(i.link);
+    const ilink = webHref(str(i.link)); if (ilink) item.link = ilink;
     if (optStr(i.notes)) item.notes = str(i.notes);
     const price = normMoney(i.price) ?? (optStr(i.cost) ? parseCost(str(i.cost), home) : null);
     if (price) item.price = price;
@@ -247,7 +248,7 @@ export function normalizeDoc(raw: unknown): TripDoc {
       status: status(l.status),
       conf: str(l.conf),
       cost: str(l.cost),
-      link: str(l.link),
+      link: webHref(str(l.link)) ?? '',
       notes: str(l.notes),
     };
     const fl = normLocal(l.fromLocal); if (fl) leg.fromLocal = fl;

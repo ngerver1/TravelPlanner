@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { fmt, diffDays } from '../domain/dates';
 import { flightLabel } from '../domain/derive';
-import { airportQuery, mapsLink, placeQuery } from '../domain/maps';
+import { airportQuery, mapsLink, placeQuery, webHref } from '../domain/maps';
 import { GoogleMap } from './GoogleMap';
 import { fmtPrice } from '../domain/money';
 import type { Flight, Item, Status, Stay, TransportLeg } from '../domain/types';
@@ -50,7 +50,7 @@ export function StayView({ stay: s, location, colorOf, onEdit, onStatus, onGoDay
       <div className="iv-links">
         <LocalButton label="Show local" data={cardFor(s.name || 'Hotel', s.local, { phone: s.phone, pos: s.place?.lat != null ? { lat: s.place.lat, lng: s.place.lng! } : null, context: `${s.address} ${location?.name || ''}` })} />
         <a className="btn" href={mapsLink(s.place ?? { name: s.name, address: s.address }, s.name, location?.name)} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>
-        {s.link && <a className="btn" href={s.link} target="_blank" rel="noreferrer">{host(s.link)} ↗</a>}
+        {webHref(s.link) && <a className="btn" href={webHref(s.link)} target="_blank" rel="noreferrer">{host(webHref(s.link)!)} ↗</a>}
       </div>
       <GoogleMap query={placeQuery(s.place ?? { name: s.name, address: s.address }, s.name || 'Hotel', location?.name)} title={`Map of ${s.name}`} />
       <div className="iv-rows">
@@ -62,7 +62,7 @@ export function StayView({ stay: s, location, colorOf, onEdit, onStatus, onGoDay
         <PhoneRow phone={s.phone} />
         {s.conf && <Row label="Confirmation"><Conf value={s.conf} /></Row>}
         {(s.price || s.cost) && <Row label="Price">{s.price ? fmtPrice(s.price) : s.cost}</Row>}
-        {s.link && <Row label="Link"><a href={s.link} target="_blank" rel="noreferrer" className="iv-url">{s.link}</a></Row>}
+        {webHref(s.link) && <Row label="Link"><a href={webHref(s.link)} target="_blank" rel="noreferrer" className="iv-url">{s.link}</a></Row>}
         {s.notes && <Row label="Notes"><span className="pre"><Linkified text={s.notes} /></span></Row>}
       </div>
     </Modal>
@@ -101,7 +101,7 @@ export function FlightView({ flight: f, onEdit, onStatus, onGoDay, onClose }: {
       </div>
       {(statusUrl || f.link) && <div className="iv-links">
         {statusUrl && <a className="btn" href={statusUrl} target="_blank" rel="noreferrer">Flight status ↗</a>}
-        {f.link && <a className="btn" href={f.link} target="_blank" rel="noreferrer">{host(f.link)} ↗</a>}
+        {webHref(f.link) && <a className="btn" href={webHref(f.link)} target="_blank" rel="noreferrer">{host(webHref(f.link)!)} ↗</a>}
       </div>}
       <AirportMaps from={f.from} to={f.to} />
       <div className="iv-rows">
@@ -109,7 +109,7 @@ export function FlightView({ flight: f, onEdit, onStatus, onGoDay, onClose }: {
         <Row label="Arrives">{airport(f.to)} · {f.arrDate ? <button className="link" onClick={() => onGoDay(f.arrDate)}>{day(f.arrDate)}</button> : '—'}{f.arrTime ? ` · ${f.arrTime}` : ''} <span className="muted small">(local)</span></Row>
         {f.conf && <Row label="Confirmation"><Conf value={f.conf} /></Row>}
         {f.price && <Row label="Price">{fmtPrice(f.price)}</Row>}
-        {f.link && <Row label="Link"><a href={f.link} target="_blank" rel="noreferrer" className="iv-url">{f.link}</a></Row>}
+        {webHref(f.link) && <Row label="Link"><a href={webHref(f.link)} target="_blank" rel="noreferrer" className="iv-url">{f.link}</a></Row>}
         {f.notes && <Row label="Notes"><span className="pre"><Linkified text={f.notes} /></span></Row>}
       </div>
     </Modal>
@@ -139,7 +139,7 @@ export function TransportView({ leg: l, locName, item, onEdit, onStatus, onGoDay
         <LocalButton label={`Show local: ${from || 'from'}`} data={cardFor(from || 'From', l.fromLocal, { context: locName(l.fromLocationId) })} />
         <LocalButton label={`Show local: ${to || 'to'}`} data={cardFor(to || 'To', l.toLocal, { context: locName(l.toLocationId) })} />
         {to && <a className="btn" href={`https://www.google.com/maps/dir/?${p}`} target="_blank" rel="noreferrer">Directions ↗</a>}
-        {l.link && <a className="btn" href={l.link} target="_blank" rel="noreferrer">{host(l.link)} ↗</a>}
+        {webHref(l.link) && <a className="btn" href={webHref(l.link)} target="_blank" rel="noreferrer">{host(webHref(l.link)!)} ↗</a>}
       </div>
       {to && <GoogleMap route={[[from, locName(l.fromLocationId)].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', '), [to, locName(l.toLocationId)].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ')].filter(Boolean)} mode={l.mode === 'car' ? 'driving' : 'transit'} title="Route" />}
       <div className="iv-rows">
@@ -150,7 +150,7 @@ export function TransportView({ leg: l, locName, item, onEdit, onStatus, onGoDay
         {item && <Row label={l.itemRole === 'from' ? 'Getting back from' : 'Getting to'}><button className="link" onClick={() => onOpenItem(item)}>{item.title}</button></Row>}
         {l.conf && <Row label="Confirmation"><Conf value={l.conf} /></Row>}
         {(l.price || l.cost) && <Row label="Price">{l.price ? fmtPrice(l.price) : l.cost}</Row>}
-        {l.link && <Row label="Link"><a href={l.link} target="_blank" rel="noreferrer" className="iv-url">{l.link}</a></Row>}
+        {webHref(l.link) && <Row label="Link"><a href={webHref(l.link)} target="_blank" rel="noreferrer" className="iv-url">{l.link}</a></Row>}
         {l.notes && <Row label="Notes"><span className="pre"><Linkified text={l.notes} /></span></Row>}
       </div>
     </Modal>

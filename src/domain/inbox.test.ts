@@ -98,7 +98,7 @@ describe('links in emails', () => {
   });
 });
 
-import { enrichBookings, findCancel, findConf, findPrice, mapsLinkIn } from './inbox';
+import { enrichBookings, summariseCancel, findConf, findPrice, mapsLinkIn } from './inbox';
 describe('rule-based second pass', () => {
   const hotel = `Your booking is confirmed
 Booking number: 4821.993.120
@@ -119,8 +119,8 @@ Get directions <https://maps.app.goo.gl/AbC123>`;
     expect(findPrice(hotel)).toEqual({ amount: 52400, currency: 'JPY' });
     expect(findPrice('Subtotal HK$900\nTotal amount paid: HK$1,034.50')).toEqual({ amount: 1034.5, currency: 'HKD' });
     expect(findPrice('Room rate: 3 nights')).toBeUndefined();
-    expect(findCancel(hotel)).toBe('Free cancellation until 24 Jan 23:59');
-    expect(findCancel('This rate is non-refundable.')).toBe('Non-refundable');
+    expect(summariseCancel(hotel)).toBe('Free cancellation until 24 Jan 23:59');
+    expect(summariseCancel('This rate is non-refundable.')).toBe('Non-refundable');
   });
   it('labels plain-text links by the words before them, manage-booking first, maps kept apart', () => {
     const links = extractLinks('', hotel);
@@ -139,7 +139,6 @@ Get directions <https://maps.app.goo.gl/AbC123>`;
   });
 });
 
-import { summariseCancel } from './inbox';
 describe('cancellation notes are short', () => {
   const ctx = { tripStart: '2027-01-22', tripEnd: '2027-02-08', received: '2026-11-27' };
   it('keeps only dated free / partial refund terms', () => {

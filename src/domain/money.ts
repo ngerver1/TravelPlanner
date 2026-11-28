@@ -1,6 +1,5 @@
 // Money: amounts with a currency, conversion to the trip's home currency, and the cost report.
 import type { Item, Money, Rates, Stay, TripDoc, Flight, Status, TransportLeg } from './types';
-import { MEALS } from './constants';
 
 export const CURRENCIES = ['AUD', 'HKD', 'JPY', 'USD', 'EUR', 'GBP', 'NZD', 'SGD', 'CNY', 'KRW', 'TWD', 'THB', 'MYR', 'IDR', 'PHP', 'INR', 'CAD', 'CHF'];
 const SYMBOL: Record<string, string> = {
@@ -146,4 +145,3 @@ export function costsCsv(r: CostReport, locName: (id?: string) => string): strin
   for (const l of r.lines) rows.push([l.date, KIND_LABEL[l.kind], l.title, locName(l.locationId), l.status, String(l.price.amount), l.price.currency, l.price.perPerson ? 'yes' : '', String(l.times), l.home == null ? '' : l.home.toFixed(2)]);
   return rows.map((r) => r.map(esc).join(',')).join('\n');
 }
-export const MEAL_KEYS = MEALS;
