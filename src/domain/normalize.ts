@@ -6,7 +6,7 @@ import { cleanPhone, toLocal } from './local';
 import { webHref } from './maps';
 import { CATEGORIES, MEALS, SIZES, SLOTS, STATUSES } from './constants';
 import type {
-  ActivityCategory, DayOverride, Flight, Item, Location, Meal, Money, Place, Placement, Rates, Slot, Status, Stay, Task, TransportLeg, TripDoc,
+  ActivityCategory, DayOverride, Flight, Item, Location, Meal, Money, Place, Placement, Rates, Slot, Status, Stay, Task, TransportLeg, TripDoc, Expense,
 } from './types';
 
 /** A Google Maps browser key ("AIza…"). Anything else is dropped, so nothing else can ride along in settings. */
@@ -24,7 +24,7 @@ export function emptyDoc(): TripDoc {
   return {
     schema: 2, rev: 0, updatedAt: 0,
     trip: { name: 'My trip', start: '', end: '', currency: 'AUD', people: 1 },
-    locations: [], days: {}, items: [], flights: [], stays: [], legs: [], tasks: [],
+    locations: [], days: {}, items: [], flights: [], stays: [], legs: [], tasks: [], expenses: [],
   };
 }
 
@@ -110,7 +110,7 @@ export function normalizeDoc(raw: unknown): TripDoc {
       currency: isCurrency(t.currency) ? t.currency : 'AUD',
       people: Math.min(50, Math.max(1, Math.floor(num(t.people) ?? 1))),
     },
-    locations: [], days: {}, items: [], flights: [], stays: [], legs: [], tasks: [],
+    locations: [], days: {}, items: [], flights: [], stays: [], legs: [], tasks: [], expenses: [],
   };
   for (const t of arr(raw.tasks)) {
     if (!obj(t) || !str(t.text).trim()) continue;
@@ -228,6 +228,16 @@ export function normalizeDoc(raw: unknown): TripDoc {
     }
     if (kind === 'activity' && item.placements.length > 1) item.placements = item.placements.slice(0, 1);
     doc.items.push(item);
+  }
+
+  for (const e of arr(raw.expenses)) {
+    if (!obj(e) || !str(e.title).trim()) continue;
+    const ex: Expense = { id: str(e.id) || uid(), title: str(e.title).trim(), status: STATUSES.includes(e.status as Status) ? (e.status as Status) : 'booked' };
+    const price = normMoney(e.price); if (price) ex.price = price;
+    if (isDate(e.date)) ex.date = e.date;
+    const lid = locOk(e.locationId); if (lid) ex.locationId = lid;
+    if (str(e.notes).trim()) ex.notes = str(e.notes);
+    doc.expenses.push(ex);
   }
 
   const itemIds = new Set(doc.items.map((i) => i.id));

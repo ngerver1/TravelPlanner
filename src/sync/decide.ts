@@ -29,6 +29,6 @@ export function restoreDropped<T extends { rev: number }>(local: T, remote: T | 
   const l = local as Record<string, unknown>, r = remote as Record<string, unknown>;
   const empty = (v: unknown) => v === undefined || (Array.isArray(v) && v.length === 0);
   const back: Record<string, unknown> = {};
-  for (const k of ['settings', 'tasks']) if (empty(l[k]) && !empty(r[k])) back[k] = r[k];
+  for (const k of ['settings', 'tasks', 'expenses']) if (empty(l[k]) && !empty(r[k])) back[k] = r[k];
   return Object.keys(back).length ? { ...local, ...back } : local;
 }

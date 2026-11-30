@@ -9,7 +9,7 @@ import { fetchRates } from '../sync/rates';
 import { downloadJson } from './Settings';
 import { LocChip } from '../components/ui';
 
-export function CostsPage({ doc, dv, update, onOpen }: { doc: TripDoc; dv: Derived; update: Update; onOpen: (ref: CostLine['ref']) => void }) {
+export function CostsPage({ doc, dv, update, onOpen, onAddExpense }: { doc: TripDoc; dv: Derived; update: Update; onOpen: (ref: CostLine['ref']) => void; onAddExpense: () => void }) {
   const r = useMemo(() => costReport(doc), [doc]);
   const home = r.home;
   const used = useMemo(() => usedCurrencies(doc), [doc]);
@@ -104,6 +104,17 @@ export function CostsPage({ doc, dv, update, onOpen }: { doc: TripDoc; dv: Deriv
         {r.unconverted.length > 0 && <p className="alert warn small">Not in the total yet: amounts in {r.unconverted.join(', ')}. Add a rate above.</p>}
       </section>
 
+      <section className="cost-box">
+        <div className="row between wrap">
+          <h3>Other costs ({doc.expenses.length})</h3>
+          <button className="btn sm primary" onClick={onAddExpense}>+ Add a cost</button>
+        </div>
+        {doc.expenses.length ? (
+          <ul className="cost-lines">{r.lines.filter((l) => l.kind === 'other').map((l) => <Line key={l.id} l={l} home={home} locName={locName} onOpen={onOpen} />)}</ul>
+        ) : <p className="muted small">Things that aren’t a booking: eSIM, travel insurance, winter clothes, ski hire…</p>}
+        {r.missing.some((m) => m.kind === 'other') && <p className="muted small">No amount yet: {r.missing.filter((m) => m.kind === 'other').map((m) => m.title).join(', ')}</p>}
+      </section>
+
       <div className="cost-grid">
         <section className="cost-box">
           <h3>By type</h3>
@@ -113,7 +124,7 @@ export function CostsPage({ doc, dv, update, onOpen }: { doc: TripDoc; dv: Deriv
           <h3>By location</h3>
           {locs.length ? locs.map(([id, v]) => {
             const l = id ? dv.locById.get(id) : undefined;
-            return <Row key={id || 'none'} label={l ? <LocChip loc={{ id: l.id, name: l.name }} colorOf={dv.colorOf} size="sm" /> : <span className="muted">Travel (flights, transport)</span>} value={money(v)} pct={pct(v)} color={l ? dv.colorOf(l).solid : undefined} />;
+            return <Row key={id || 'none'} label={l ? <LocChip loc={{ id: l.id, name: l.name }} colorOf={dv.colorOf} size="sm" /> : <span className="muted">Whole trip (flights, transport, other)</span>} value={money(v)} pct={pct(v)} color={l ? dv.colorOf(l).solid : undefined} />;
           }) : <p className="muted small">Nothing costed yet.</p>}
         </section>
       </div>
@@ -145,7 +156,7 @@ export function CostsPage({ doc, dv, update, onOpen }: { doc: TripDoc; dv: Deriv
           <ul className="cost-lines">{r.ideas.map((l) => <Line key={l.id} l={l} home={home} locName={locName} onOpen={onOpen} />)}</ul>
         </section>
       )}
-      <p className="muted small">Counted: stays, flights, things to do that are on a day, and places to eat on days they’re the pick (or the only option for that meal).</p>
+      <p className="muted small">Counted: stays, flights, transport, other costs, things to do that are on a day, and places to eat on days they’re the pick (or the only option for that meal).</p>
     </div>
   );
 }

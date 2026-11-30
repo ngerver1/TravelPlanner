@@ -22,8 +22,21 @@ export interface TripDoc {
   legs: TransportLeg[]; // phase 4; always present so it slots in without a migration
   /** Checklist: things to do before you go (no date) and on a trip day. */
   tasks: Task[];
+  /** Costs not tied to a booking: eSIM, travel insurance, winter clothes… */
+  expenses: Expense[];
   /** Trip-wide settings that sync with the trip. */
   settings?: TripSettings;
+}
+
+/** A cost that isn't a booking (eSIM, insurance, gear). Optional date and place, for sorting and "by location". */
+export interface Expense {
+  id: string;
+  title: string;
+  price?: Money;
+  status: Status;
+  date?: string;
+  locationId?: string;
+  notes?: string;
 }
 
 /** A checklist item. With `date` it belongs to that trip day; without, it's "before you go" (optionally `by` a date). */

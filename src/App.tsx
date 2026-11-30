@@ -6,14 +6,14 @@ import { UNASSIGNED, mealFromTime, slotFromTime } from './domain/constants';
 import { derive, locationOn } from './domain/derive';
 import { ensureLocation, locationName } from './domain/locations';
 import { fits, moveToDate, placeAt, setChosen, swap, unplace, type Lane, type Ref } from './domain/plan';
-import type { Flight, Item, Place, Placement, Stay, TransportLeg, TripDoc } from './domain/types';
+import type { Flight, Item, Place, Placement, Stay, TransportLeg, TripDoc, Expense } from './domain/types';
 import { parseMapsUrl } from './domain/maps';
 import { CostContext, fromMoney, toMoney } from './components/MoneyField';
 import { usedCurrencies } from './domain/money';
 import { useTripStore } from './store';
 import { parseRoute, routeHash, useRoute, type PlanView, type Route } from './router';
 import { Modal } from './components/ui';
-import { DayForm, FlightForm, ItemForm, RangeLocForm, StayForm, type FlightDraft, type ItemDraft, type RangeDraft, type StayDraft } from './components/forms';
+import { DayForm, ExpenseForm, FlightForm, ItemForm, RangeLocForm, StayForm, type ExpenseDraft, type FlightDraft, type ItemDraft, type RangeDraft, type StayDraft } from './components/forms';
 import { StaysPanel, type PanelActions } from './components/panels';
 import { MoveSheet } from './components/MoveSheet';
 import { ItemView } from './components/ItemView';
@@ -56,6 +56,7 @@ type ModalState =
   | { type: 'viewStay'; id: string }
   | { type: 'viewFlight'; id: string }
   | { type: 'leg'; v: LegDraft }
+  | { type: 'expense'; v: ExpenseDraft }
   | { type: 'viewLeg'; id: string }
   | { type: 'relocate'; itemId: string; ids: string[] }
   | null;
@@ -442,6 +443,22 @@ export default function App() {
     close();
     if (placedOn) checkLocation(f.id, placedOn);
   };
+  /** Other costs (not bookings): new, or edit an existing one. */
+  const editExpense = (e?: Expense) => setModal({ type: 'expense', v: e
+    ? { id: e.id, title: e.title, priceDraft: fromMoney(e.price, home), status: e.status, date: e.date || '', locationName: locationName(doc, e.locationId), notes: e.notes || '' }
+    : { _new: true, id: uid(), title: '', priceDraft: fromMoney(undefined, home), status: 'booked', date: '', locationName: '', notes: '' } });
+  const saveExpense = (v: ExpenseDraft) => {
+    update((x) => {
+      const e: Expense = { id: v.id, title: v.title.trim(), status: v.status };
+      const price = toMoney(v.priceDraft); if (price) e.price = price;
+      if (v.date) e.date = v.date;
+      const lid = ensureLocation(x, v.locationName); if (lid) e.locationId = lid;
+      if (v.notes.trim()) e.notes = v.notes;
+      const i = x.expenses.findIndex((y) => y.id === e.id);
+      if (i >= 0) x.expenses[i] = e; else x.expenses.push(e);
+    });
+    close();
+  };
   const delEntity = (key: 'flights' | 'stays' | 'items', id: string) => {
     update((x) => { (x[key] as { id: string }[]) = (x[key] as { id: string }[]).filter((e) => e.id !== id); });
     close();
@@ -561,8 +578,8 @@ export default function App() {
         {page === 'stays' && <div className="page"><h2 className="page-h">Stays</h2>{dv.overlaps.length > 0 && warnings}<StaysPanel dv={dv} actions={panelActions} /></div>}
         {page === 'flights' && <TravelPage dv={dv} actions={{ addFlight: newFlight, openFlight, patchFlight, addLeg, openLeg, patchLeg }} />}
         {page === 'costs' && <CostsPage doc={doc} dv={dv} update={update} onOpen={(ref) => {
-          if (ref.type === 'stay') openStay(ref.stay); else if (ref.type === 'flight') openFlight(ref.flight); else if (ref.type === 'leg') openLeg(ref.leg); else plan.viewItem(ref.item, ref.pi);
-        }} />}
+          if (ref.type === 'stay') openStay(ref.stay); else if (ref.type === 'flight') openFlight(ref.flight); else if (ref.type === 'leg') openLeg(ref.leg); else if (ref.type === 'expense') editExpense(ref.expense); else plan.viewItem(ref.item, ref.pi);
+        }} onAddExpense={() => editExpense()} />}
         {page === 'inbox' && <InboxPage entries={sync.inbox} doc={doc} actions={inboxActions} syncing={!!sync.gistId} />}
         {page === 'settings' && sync.inbox.length > 0 && (
           <button className="more-inbox" onClick={() => navTo({ page: 'inbox' })}><Icon name="inbox" /> <b>Inbox</b> · {sync.inbox.length} email{sync.inbox.length > 1 ? 's' : ''} with bookings to review <span className="grow" />›</button>
@@ -619,6 +636,7 @@ export default function App() {
         return <FlightView flight={f} onClose={close} onEdit={() => editFlight(f)} onStatus={(st) => patchFlight(f.id, { status: st })}
           onGoDay={(d) => { close(); if (dv.info[d]) goDay(d); }} />;
       })()}
+      {modal?.type === 'expense' && <ExpenseForm initial={modal.v} onClose={close} onSave={saveExpense} onDelete={() => { update((x) => { x.expenses = x.expenses.filter((e) => e.id !== modal.v.id); }); close(); toast('Deleted', true); }} />}
       {modal?.type === 'leg' && <TransportForm initial={modal.v} items={doc.items} onClose={close} onSave={saveLeg} onDelete={() => { update((x) => { x.legs = x.legs.filter((l) => l.id !== modal.v.id); }); close(); toast('Deleted', true); }} />}
       {modal?.type === 'viewLeg' && (() => {
         const l = doc.legs.find((x) => x.id === modal.id);

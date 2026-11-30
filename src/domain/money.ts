@@ -1,5 +1,5 @@
 // Money: amounts with a currency, conversion to the trip's home currency, and the cost report.
-import type { Item, Money, Rates, Stay, TripDoc, Flight, Status, TransportLeg } from './types';
+import type { Expense, Item, Money, Rates, Stay, TripDoc, Flight, Status, TransportLeg } from './types';
 
 export const CURRENCIES = ['AUD', 'HKD', 'JPY', 'USD', 'EUR', 'GBP', 'NZD', 'SGD', 'CNY', 'KRW', 'TWD', 'THB', 'MYR', 'IDR', 'PHP', 'INR', 'CAD', 'CHF'];
 const SYMBOL: Record<string, string> = {
@@ -56,13 +56,13 @@ export function toHome(m: Money, home: string, rates: Rates | undefined, people 
 }
 
 // ---------- report ----------
-export type CostKind = 'stay' | 'flight' | 'transport' | 'activity' | 'food';
-export const KIND_LABEL: Record<CostKind, string> = { stay: 'Stays', flight: 'Flights', transport: 'Transport', activity: 'Things to do', food: 'Food' };
+export type CostKind = 'stay' | 'flight' | 'transport' | 'activity' | 'food' | 'other';
+export const KIND_LABEL: Record<CostKind, string> = { stay: 'Stays', flight: 'Flights', transport: 'Transport', activity: 'Things to do', food: 'Food', other: 'Other' };
 
 export interface CostLine {
   kind: CostKind; id: string; title: string; date: string; locationId?: string; status: Status;
   price: Money; times: number; home: number | null; // times: e.g. a restaurant picked on 2 days
-  ref: { type: 'stay'; stay: Stay } | { type: 'flight'; flight: Flight } | { type: 'leg'; leg: TransportLeg } | { type: 'item'; item: Item; pi: number };
+  ref: { type: 'stay'; stay: Stay } | { type: 'flight'; flight: Flight } | { type: 'leg'; leg: TransportLeg } | { type: 'item'; item: Item; pi: number } | { type: 'expense'; expense: Expense };
 }
 export interface CostReport {
   home: string; people: number;
@@ -117,9 +117,13 @@ export function costReport(doc: TripDoc): CostReport {
     if (counted.length) add(lines, { ...base, times: counted.length });
     else if (it.kind === 'activity' || !it.placements.length) add(ideas, { ...base, times: 1 });
   }
+  for (const e of doc.expenses) {
+    if (e.price) add(lines, { kind: 'other', id: e.id, title: e.title, date: e.date || '', locationId: e.locationId, status: e.status, price: e.price, times: 1, ref: { type: 'expense', expense: e } });
+    else missing.push({ kind: 'other', title: e.title, ref: { type: 'expense', expense: e } });
+  }
   lines.sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || a.title.localeCompare(b.title));
   const byStatus: Record<Status, number> = { booked: 0, planned: 0, idea: 0 };
-  const byKind: Record<CostKind, number> = { stay: 0, flight: 0, transport: 0, activity: 0, food: 0 };
+  const byKind: Record<CostKind, number> = { stay: 0, flight: 0, transport: 0, activity: 0, food: 0, other: 0 };
   const byLocation = new Map<string, number>();
   const unconverted = new Set<string>();
   let total = 0;
@@ -134,7 +138,7 @@ export function costReport(doc: TripDoc): CostReport {
 /** Currencies used anywhere in the trip (besides home). */
 export function usedCurrencies(doc: TripDoc): string[] {
   const s = new Set<string>();
-  for (const x of [...doc.stays, ...doc.flights, ...doc.legs, ...doc.items]) if (x.price) s.add(x.price.currency);
+  for (const x of [...doc.stays, ...doc.flights, ...doc.legs, ...doc.items, ...doc.expenses]) if (x.price) s.add(x.price.currency);
   s.delete(doc.trip.currency || 'AUD');
   return [...s].sort();
 }

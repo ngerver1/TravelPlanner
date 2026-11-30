@@ -279,3 +279,25 @@ export function MapsLinkField({ value, onChange }: { value: string; onChange: (u
     </Field>
   );
 }
+
+// ---------- other cost (not a booking) ----------
+export interface ExpenseDraft { _new?: boolean; id: string; title: string; priceDraft: MoneyDraft; status: Status; date: string; locationName: string; notes: string }
+
+export function ExpenseForm({ initial, onSave, onDelete, onClose }: {
+  initial: ExpenseDraft; onSave: (e: ExpenseDraft) => void; onDelete: () => void; onClose: () => void;
+}) {
+  const [f, setF, bind] = useForm(initial);
+  return (
+    <Modal title={initial._new ? 'Add a cost' : 'Edit cost'} onClose={onClose}
+      footer={<Footer isNew={initial._new} onDelete={onDelete} onClose={onClose} onSave={() => onSave(f)} disabled={!f.title.trim()} />}>
+      <div className="grid2">
+        <Field label="What" span><input {...bind('title')} placeholder="e.g. eSIM, travel insurance, winter clothes" autoFocus={initial._new} /></Field>
+        <MoneyField label="Cost" value={f.priceDraft} onChange={(v) => setF((p) => ({ ...p, priceDraft: v }))} />
+        <Field label="Status" span><StatusSelect value={f.status} onChange={(s) => setF((p) => ({ ...p, status: s }))} /></Field>
+        <Field label="Date (optional)" hint="When you pay or use it"><DateInput {...bind('date')} /></Field>
+        <Field label="Place (optional)" hint="Counts towards that place in “By location”"><LocationSelect {...bind('locationName')} emptyLabel="— Whole trip —" /></Field>
+        <Field label="Notes" span><textarea rows={2} {...bind('notes')} /></Field>
+      </div>
+    </Modal>
+  );
+}

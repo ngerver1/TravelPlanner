@@ -178,7 +178,10 @@ lives in the same Gist.
   (in their editors). Flights, things to do and food can be **per person**; stays are for the whole stay.
 - **Bookings → Costs** shows:
   - the **trip total** in your home currency, split into booked / planned / idea;
-  - totals **by type** (stays, flights, transport, things to do, food) and **by location**;
+  - **Other costs**: anything that isn't a booking (eSIM, travel insurance, winter clothes, ski hire). Tap
+    **+ Add a cost**: what, amount and currency (or per person), status, and optionally a date and a place.
+    They count in the total and sync with the trip;
+  - totals **by type** (stays, flights, transport, things to do, food, other) and **by location**;
   - every costed thing, with its original price;
   - what has **no cost yet**, and ideas not on a day (not counted).
   - **Download CSV** gives a spreadsheet of everything in the total.
@@ -188,7 +191,7 @@ lives in the same Gist.
   no key, nothing personal sent). They're fetched when a new currency appears, or with **Update rates**.
   You can type your own rate over any of them (e.g. what your card actually charged); yours are kept
   when rates update. Rates are saved with the trip, so they sync to your other devices.
-- **What counts:** stays, flights, things to do that are on a day, and places to eat on days where
+- **What counts:** stays, flights, transport, other costs, things to do that are on a day, and places to eat on days where
   they're the pick (or the only option for that meal).
 - Old text costs (like "HK$4,200" on a v1 stay) were converted to amounts automatically; anything that
   couldn't be read is kept as a note in the stay's editor.
