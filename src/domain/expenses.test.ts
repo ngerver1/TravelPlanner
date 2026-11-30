@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { costReport, usedCurrencies } from './money';
 import { emptyDoc, normalizeDoc } from './normalize';
 import { restoreDropped } from '../sync/decide';
+import type { TripDoc } from './types';
 
 describe('other costs', () => {
   it('old trips load with none; bad ones are dropped', () => {
@@ -30,7 +31,8 @@ describe('other costs', () => {
     expect(usedCurrencies(d)).toEqual(['JPY']);
   });
   it('sync recovers other costs an older version dropped', () => {
-    const remote = { ...emptyDoc(), rev: 2, expenses: [{ id: 'a', title: 'eSIM', status: 'booked' as const }] };
-    expect(restoreDropped({ ...emptyDoc(), rev: 2 }, remote).expenses).toEqual(remote.expenses);
+    const remote: TripDoc = { ...emptyDoc(), rev: 2, expenses: [{ id: 'a', title: 'eSIM', status: 'booked' }] };
+    const local: TripDoc = { ...emptyDoc(), rev: 2 };
+    expect(restoreDropped(local, remote).expenses).toEqual(remote.expenses);
   });
 });
