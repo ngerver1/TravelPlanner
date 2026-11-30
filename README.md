@@ -395,6 +395,21 @@ Without sync, your data lives in that browser only: clearing the browser's site 
 private window, means starting empty. With sync set up, the Gist has a copy, but a downloaded
 backup is still worth keeping before big changes.
 
+## Future: public version
+
+This app is built for one traveller today, but it may be opened to the public later. Nothing has been switched
+over; instead, changes are made so that path stays open:
+
+- Storage and sync, email ingestion, maps, weather and AI sit behind their own modules (`src/sync/`, `email-worker/`),
+  so today's services (a GitHub Gist, one Cloudflare email worker, your own Google key, Open-Meteo) could be swapped
+  for multi-user ones (accounts, a database with per-user access rules, object storage) without rewriting features.
+- The trip's logic (`src/domain/`) has no network or storage calls and is covered by tests.
+- Everything in the trip has a stable id, and data changes come with migrations, so items could later be stored,
+  shared and merged individually.
+- Anything that costs money per use gets limits and caching; personal data is kept to a minimum; offline use stays.
+
+The full principles, rules and the list of current single-user shortcuts are in `CLAUDE.md`.
+
 ## Things that never happen
 
 - Changing the trip dates never deletes anything. Stays, flights, items or notes that end
