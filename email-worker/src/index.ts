@@ -6,7 +6,7 @@
 //     Gist. The app shows it under Inbox for you to Add, Update or Dismiss. Nothing goes straight into the trip.
 // Secrets (set in the Cloudflare dashboard, never in this repo): GITHUB_TOKEN, GIST_ID, ALLOWED_SENDERS.
 import PostalMime from 'postal-mime';
-import { enrichBookings, extractLinks, normalizeBookings, normalizeInbox, parseAiAnswer, parseMarkup, type Booking, type EmailLink, type InboxEntry } from '../../src/domain/inbox';
+import { cleanForReading, enrichBookings, extractLinks, readStayByRules, normalizeBookings, normalizeInbox, parseAiAnswer, parseMarkup, type Booking, type EmailLink, type InboxEntry } from '../../src/domain/inbox';
 import type { DateContext } from '../../src/domain/looseDates';
 
 export interface Env {
@@ -80,7 +80,8 @@ export default {
     const html = email.html || '';
     // Prefer the plain-text part; fall back to the HTML when it's missing or too thin to hold the details.
     const plain = (email.text || '').trim();
-    const text = (plain.length >= 300 || !html ? plain : htmlToText(html)).replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    // Read (and stored) without tracking links and image placeholders: often half of a forwarded email.
+    const text = cleanForReading((plain.length >= 300 || !html ? plain : htmlToText(html)).replace(/\r/g, ''));
     const subject = (email.subject || '').replace(/^(fwd?|fw):\s*/i, '').trim();
     const links = extractLinks(html, plain);
     const received = new Date().toISOString().slice(0, 10);
@@ -111,6 +112,11 @@ export default {
           else note = 'No booking details found. Fill it in from the text below.';
         } catch (e) {
           note = `Couldn’t read automatically (${e instanceof Error ? e.message : 'AI unavailable'}). Fill it in from the text below.`;
+        }
+        // The AI couldn't: a hotel confirmation can still be read by simple rules.
+        if (!bookings.length) {
+          const stay = readStayByRules(readText, ctx);
+          if (stay) { bookings = [stay]; source = 'rules'; note = 'Read by simple rules (the AI couldn’t): check the details.'; }
         }
       }
     }
@@ -209,7 +215,8 @@ Rules:
 
 async function readWithAi(env: Env, subject: string, text: string, links: EmailLink[], ctx: DateContext): Promise<Booking[]> {
   if (!env.AI) throw new Error('Workers AI not bound');
-  const linkList = links.slice(0, 15).map((l, i) => `[${i + 1}] ${l.text} — ${l.url.slice(0, 120)}`).join('\n');
+  // Labels and where they go, without tracking parameters (they can be half an email's length).
+  const linkList = links.slice(0, 15).map((l, i) => `[${i + 1}] ${l.text} — ${l.url.replace(/[?#].*$/, '').slice(0, 80)}`).join('\n');
   const facts = [`Email received: ${ctx.received}`, ctx.tripStart && `Trip dates: ${ctx.tripStart} to ${ctx.tripEnd}`].filter(Boolean).join('\n');
   const user = `${facts}\n\nLinks in the email:\n${linkList || '(none)'}\n\nSubject: ${subject}\n\n${text.slice(0, AI_TEXT)}`;
   const ask = async (strict: boolean): Promise<unknown> => {

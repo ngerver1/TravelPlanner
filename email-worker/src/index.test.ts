@@ -187,3 +187,34 @@ describe('PDF attachments', () => {
     expect(entry.text).not.toContain('412.50');
   });
 });
+
+import { readFileSync } from 'fs';
+describe('a real forwarded Agoda confirmation (details changed)', () => {
+  const agoda = readFileSync(new URL('./fixtures/agoda-forwarded.txt', import.meta.url), 'utf8');
+  it('when the AI can’t read it, simple rules still give a complete stay', async () => {
+    await worker.email(msg(ME, 'Fwd: Booking confirmation with Agoda - Booking ID: 1234567890', agoda).m, env()); // env(): the AI fails
+    const [e] = inbox();
+    expect(e.source).toBe('rules');
+    expect(e.bookings).toHaveLength(1);
+    expect(e.bookings[0]).toMatchObject({
+      type: 'stay', name: 'Regala Skycity Hotel by Regal Hotels', localName: '麗豪航天城酒店 (富豪酒店集團旗下)',
+      checkIn: '2027-01-22', checkInTime: '15:00', checkOut: '2027-01-23', checkOutTime: '12:00',
+      conf: '1234567890', price: { amount: 154.64, currency: 'USD' }, cancelBy: 'Free cancellation until 8 Jan',
+    });
+    expect(e.bookings[0].link).toMatch(/^http:\/\/agoda\.onelink\.me/);
+    expect(e.bookings[0].mapsUrl).toMatch(/query=Regala\+Skycity/); // the "Directions" link
+    expect(e.text).not.toMatch(/onelink|\[image:/);
+  });
+  it('the AI gets the email without tracking links (about half the size)', async () => {
+    let sent = '';
+    await worker.email(msg(ME, 'Fwd: Booking confirmation with Agoda', agoda).m, env((input) => {
+      sent = (input as { messages: { content: string }[] }).messages[1].content;
+      return { response: JSON.stringify({ bookings: [{ type: 'stay', name: 'Regala Skycity Hotel by Regal Hotels', checkIn: '2027-01-22', checkOut: '2027-01-23' }] }) };
+    }));
+    expect(sent).not.toMatch(/af_sub3|bookingToken=|\[image:/);
+    expect(sent).toContain('Price Now USD 154.64');
+    expect(sent).toContain('Cancellation Policy');
+    expect(sent.length).toBeLessThan(6500);
+    expect(inbox()[0].source).toBe('ai');
+  });
+});

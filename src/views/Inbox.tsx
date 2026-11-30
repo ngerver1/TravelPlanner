@@ -20,6 +20,7 @@ const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\.
 const SOURCE: Record<InboxEntry['source'], [string, string]> = {
   markup: ['Read from the booking details in the email', 'good'],
   ai: ['Read by AI: check the details', 'warn'],
+  rules: ['Read by simple rules: check the details', 'warn'],
   none: ['Not read automatically', 'muted'],
 };
 

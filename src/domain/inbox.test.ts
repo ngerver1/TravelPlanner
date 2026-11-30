@@ -240,3 +240,22 @@ describe('other costs from emails', () => {
     expect(b.localAddress).toBeUndefined();
   });
 });
+
+import { cleanForReading, readStayByRules } from './inbox';
+describe('hotel confirmations by simple rules', () => {
+  const ctx = { received: '2026-12-01', tripStart: '2027-01-22', tripEnd: '2027-02-08' };
+  it('Booking.com style: dates and times on the same line', () => {
+    expect(readStayByRules('Your booking at The Westin Rusutsu Resort is confirmed.\nThe Westin Rusutsu Resort\nCheck-in: Mon 25 Jan 2027 (from 15:00)\nCheck-out: Wed 27 Jan 2027 (until 11:00)', ctx))
+      .toEqual({ type: 'stay', name: 'The Westin Rusutsu Resort', checkIn: '2027-01-25', checkInTime: '15:00', checkOut: '2027-01-27', checkOutTime: '11:00' });
+  });
+  it('Arrival / Departure, and no time', () => {
+    expect(readStayByRules('Hotel Niseko Alpen\nArrival: 28/01/2027\nDeparture: 30/01/2027', ctx)).toMatchObject({ name: 'Hotel Niseko Alpen', checkIn: '2027-01-28', checkOut: '2027-01-30' });
+  });
+  it('nothing when it isn’t a stay', () => {
+    expect(readStayByRules('Flight CX580 departs 23 Jan 2027', ctx)).toBeNull();
+    expect(readStayByRules('Check in: 25 Jan 2027\nCheck out: 24 Jan 2027', ctx)).toBeNull();
+  });
+  it('tidies tracking links and image placeholders', () => {
+    expect(cleanForReading('Manage my booking\n<http://x.example/track?a=1&b=2>\n[image: Logo]\nBooking ID 123 <(123)%20456>\n\n\n\nEnd')).toBe('Manage my booking\n\nBooking ID 123\n\nEnd');
+  });
+});

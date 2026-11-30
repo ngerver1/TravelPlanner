@@ -42,7 +42,8 @@ export interface InboxEntry {
   receivedAt: string;           // ISO
   subject: string;
   sender: string;               // the original sender (e.g. the airline), not your address
-  source: 'markup' | 'ai' | 'none';
+  /** markup: the email's own booking data; ai: read by AI; rules: simple rules (when the AI couldn't); none. */
+  source: 'markup' | 'ai' | 'rules' | 'none';
   bookings: Booking[];
   /** Plain text of the email (trimmed), so anything not read can be filled in by hand. */
   text: string;
@@ -82,7 +83,11 @@ export const bestLink = (links: EmailLink[]): string | undefined => {
   const l = links.find((x) => !MAPS.test(x.url));
   return l && (GOOD.test(l.text) || GOOD.test(l.url)) ? l.url : undefined;
 };
-export const mapsLinkIn = (links: EmailLink[]): string | undefined => links.find((l) => MAPS.test(l.url))?.url;
+/** The email's map link: one labelled Directions / Map / Location first, else the first maps link. */
+export const mapsLinkIn = (links: EmailLink[]): string | undefined => {
+  const maps = links.filter((l) => MAPS.test(l.url));
+  return (maps.find((l) => /direction|map|location|get there/i.test(l.text)) ?? maps[0])?.url;
+};
 
 // ---------- details found by rules in the email text (a second pass after markup or the AI) ----------
 const CONF_RE = /\b(?:confirmation|booking|reservation|order|itinerary|trip|record locator|pnr|reference|ref)(?:\s*(?:number|no\.?|num|code|id|ref(?:erence)?|locator|#))?[\s:#()\-–]*(?:is\s+)?([A-Z0-9][A-Z0-9.\-]{3,19}[A-Z0-9])\b/gi;
@@ -186,6 +191,48 @@ export function withLocalText(bookings: Booking[], text: string, trusted = false
     if (!b.phone && phone) b.phone = phone;
     return b;
   });
+}
+
+// ---------- tidying and simple rules (no AI) ----------
+/**
+ * The email as text worth reading: without tracking links ("<https://…>", often half of a forwarded email),
+ * "[image: …]" placeholders and Gmail's phone-number links. Links are collected separately (extractLinks).
+ */
+export function cleanForReading(text: string): string {
+  return text
+    .replace(/<https?:\/\/[^>\s]*>/g, '')
+    .replace(/\[image:[^\]]*\]/g, '')
+    .replace(/<\(\d+\)[^>]*>/g, '')
+    .replace(/[ \t]+\n/g, '\n').replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+const STAY_WORD = /\b(hotels?|resort|inn|lodge|hostel|apartments?|suites?|ryokan|villa|guest ?house|motel|residence|chalet|condo|pension|onsen)\b/i;
+const NOT_A_NAME = /confirm|booking|reservation|thank|your |policy|polic|pool|cancel|property|agoda|expedia|airbnb|hotels\.com|trip\.com|check|price|room type|guest/i;
+/**
+ * A hotel confirmation read by simple rules, for when the AI can't: needs a check-in and a check-out date
+ * (written after "Check in"/"Arrival" and "Check out"/"Departure", on the same line or the next few).
+ * The name is the first line that looks like a place to stay; a line in Chinese/Japanese right after it is its
+ * local name. Reference, price, cancellation and links are filled in by enrichBookings, as for the AI.
+ */
+export function readStayByRules(text: string, ctx: DateContext = {}): Booking | null {
+  const lines = text.split('\n').map((l) => l.trim());
+  const after = (re: RegExp) => {
+    const i = lines.findIndex((l) => re.test(l));
+    if (i < 0) return {};
+    const window = [lines[i].replace(re, ''), ...lines.slice(i + 1, i + 6)].filter(Boolean).slice(0, 3);
+    const date = window.map((l) => looseDate(l, ctx)).find(Boolean);
+    // A time like "15:00", "3:00 PM" or "3pm", on the date's line or the next ones (a date alone has no colon or am/pm).
+    const time = window.map((l) => { const m = l.match(/\d{1,2}[:.]\d{2}(\s*[ap]\.?m\.?)?|\d{1,2}\s*[ap]\.?m\.?/i); return m ? looseTime(m[0]) : undefined; }).find(Boolean);
+    return { date, time };
+  };
+  const ci = after(/^(check[\s-]?in|arrival|arriving)\b[:\s-]*/i), co = after(/^(check[\s-]?out|departure|departing)\b[:\s-]*/i);
+  if (!ci.date || !co.date || co.date <= ci.date) return null;
+  const ni = lines.findIndex((l) => l.length >= 4 && l.length <= 90 && STAY_WORD.test(l) && !NOT_A_NAME.test(l) && !/^(from|to|subject|date):/i.test(l));
+  const name = ni >= 0 ? lines[ni].replace(/\s+\d(\.\d)? stars?.*$/i, '').trim() : '';
+  const local = ni >= 0 ? lines.slice(ni + 1, ni + 4).find((l) => hasCjk(l) && !/[A-Za-z]{3,}/.test(l) && l.length <= 60) : undefined;
+  return clean({ type: 'stay', name, checkIn: ci.date, checkOut: co.date, checkInTime: ci.time, checkOutTime: co.time, ...(local ? { localName: local } : {}) });
 }
 
 // ---------- reading schema.org booking markup (JSON-LD) ----------
@@ -330,7 +377,7 @@ export function normalizeInbox(raw: unknown): InboxEntry[] {
     return {
       id: s(e.id) || Math.random().toString(36).slice(2),
       receivedAt: s(e.receivedAt), subject: s(e.subject), sender: s(e.sender),
-      source: (src === 'markup' || src === 'ai' ? src : 'none') as InboxEntry['source'],
+      source: (src === 'markup' || src === 'ai' || src === 'rules' ? src : 'none') as InboxEntry['source'],
       bookings: normalizeBookings(e.bookings),
       text: s(e.text), ...(s(e.note) ? { note: s(e.note) } : {}),
       ...(Array.isArray(e.links) ? { links: (e.links as unknown[]).map(o).filter((l) => /^https?:\/\//.test(s(l.url))).map((l) => ({ url: s(l.url), text: s(l.text) || s(l.url) })).slice(0, 12) } : {}),
