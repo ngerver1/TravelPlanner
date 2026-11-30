@@ -25,6 +25,38 @@ const MAX_TEXT = 15000;      // characters of email text stored for hand entry
 const AI_TEXT = 8000;        // characters sent to the AI (keeps each email ~200 Neurons)
 const GMAIL_CONFIRM = 'forwarding-noreply@google.com'; // Gmail's "confirm forwarding" code email
 
+// ---------- PDF attachments (e.g. an insurance certificate with the price) ----------
+/** Booklets and terms: never worth reading (and they'd waste the AI allowance). */
+const PDF_SKIP = /(?<![a-z])pds(?![a-z])|product[\s_-]*disclosure|policy[\s_-]*wording|wording|terms|conditions|t\s*&\s*c|(?<![a-z])tcs?(?![a-z])|booklet|handbook|guide|brochure|faq|privacy|key[\s_-]*facts|(?<![a-z])tmd(?![a-z])|target[\s_-]*market|information[\s_-]*sheet/i;
+const PDF_GOOD = /certificate|schedule|confirm|invoice|receipt|itinerary|ticket|booking|voucher|summary|order/i;
+export const PDF_MAX_BYTES = 2_000_000;
+export const PDF_TEXT = 4000;
+type Attachment = { filename?: string | null; mimeType?: string; content: ArrayBuffer | Uint8Array | string };
+const sizeOf = (a: Attachment) => (typeof a.content === 'string' ? a.content.length : a.content.byteLength);
+
+/** Which attached PDFs to read: not booklets or terms, not huge, the likely certificate/invoice first; at most two. */
+export function choosePdfs(atts: Attachment[]): { read: Attachment[]; skipped: string[] } {
+  const pdfs = atts.filter((a) => /pdf/i.test(a.mimeType || '') || /\.pdf$/i.test(a.filename || ''));
+  const skipped: string[] = [];
+  const ok = pdfs.filter((a) => {
+    const bad = PDF_SKIP.test(a.filename || '') || sizeOf(a) > PDF_MAX_BYTES;
+    if (bad) skipped.push(a.filename || 'PDF');
+    return !bad;
+  });
+  ok.sort((a, b) => Number(PDF_GOOD.test(b.filename || '')) - Number(PDF_GOOD.test(a.filename || '')));
+  ok.slice(2).forEach((a) => skipped.push(a.filename || 'PDF'));
+  return { read: ok.slice(0, 2), skipped };
+}
+
+/** The chosen PDFs as text (Cloudflare's document converter), cut short so only the first pages count. */
+async function pdfText(env: Env, files: Attachment[]): Promise<{ text: string; read: string[] }> {
+  if (!files.length || !env.AI) return { text: '', read: [] };
+  const docs = files.map((a, i) => ({ name: a.filename || `attachment-${i + 1}.pdf`, blob: new Blob([a.content as ArrayBuffer], { type: 'application/pdf' }) }));
+  const out = await env.AI.toMarkdown(docs);
+  const parts = out.filter((r) => 'data' in r && r.data.trim()).map((r) => ({ name: r.name, text: ('data' in r ? r.data : '').replace(/\n{3,}/g, '\n\n').trim().slice(0, PDF_TEXT) }));
+  return { text: parts.map((p) => `--- Attached PDF: ${p.name} ---\n${p.text}`).join('\n\n'), read: parts.map((p) => p.name) };
+}
+
 /**
  * Is this sender one of your addresses? A "+tag" is ignored, because Gmail's automatic forwarding sends from
  * "you+caf_=trips=aleagueapart.com@gmail.com" (manual forwards come from plain "you@gmail.com").
@@ -58,14 +90,23 @@ export default {
     let bookings: Booking[] = [];
     let source: InboxEntry['source'] = 'none';
     let note = '';
+    let pdfNote = '';
+    let readText = text; // the email, plus any attached certificate/invoice text (used for reading, not stored)
     if (isConfirm) {
       note = 'Gmail forwarding confirmation: the code or link is in the text below.';
     } else {
       bookings = parseMarkup(html);
       if (bookings.length) source = 'markup';
       else {
+        // No booking data in the email: also read its certificate/invoice PDF if there is one (never booklets).
+        const pick = choosePdfs(email.attachments as Attachment[] || []);
+        const pdf = await pdfText(env, pick.read).catch(() => ({ text: '', read: [] as string[] }));
+        if (pdf.read.length || pick.skipped.length) pdfNote = [pdf.read.length && `Also read the attached ${pdf.read.join(', ')}.`, pick.skipped.length && `Skipped ${pick.skipped.join(', ')}.`].filter(Boolean).join(' ');
+        readText = pdf.text ? `${text}\n\n${pdf.text}` : text;
+        // Within the AI's limit, leave room for the PDF by trimming a long email first.
+        const aiText = pdf.text ? `${text.slice(0, Math.max(2000, AI_TEXT - pdf.text.length))}\n\n${pdf.text}` : text;
         try {
-          bookings = await readWithAi(env, subject, text, links, ctx);
+          bookings = await readWithAi(env, subject, aiText, links, ctx);
           if (bookings.length) source = 'ai';
           else note = 'No booking details found. Fill it in from the text below.';
         } catch (e) {
@@ -76,7 +117,7 @@ export default {
 
     // Second pass by rules over the text and links: fills a missing reference, total price, manage-booking
     // link, Google Maps link and cancellation terms, whatever read the email first.
-    bookings = enrichBookings(bookings, text, links, trip.currency || 'AUD', ctx, source === 'markup');
+    bookings = enrichBookings(bookings, readText, links, trip.currency || 'AUD', ctx, source === 'markup');
 
     const entry: InboxEntry = {
       id: crypto.randomUUID(),
@@ -87,7 +128,7 @@ export default {
       bookings,
       text: text.slice(0, MAX_TEXT),
       ...(links.length ? { links: links.slice(0, 10) } : {}),
-      ...(note ? { note } : {}),
+      ...(note || pdfNote ? { note: [note, pdfNote].filter(Boolean).join(' ') } : {}),
     };
     await addToInbox(env, entry); // throws → the email bounces, so you know it didn't arrive
   },

@@ -145,3 +145,45 @@ describe('saving to the inbox when something else saves at the same moment', () 
     expect(patches).toBe(1);
   });
 });
+
+import { choosePdfs } from './index';
+describe('PDF attachments', () => {
+  const pdf = (filename: string, bytes = 50_000) => ({ filename, mimeType: 'application/pdf', content: new Uint8Array(bytes) });
+  it('skips the PDS, terms and booklets; reads the certificate first; at most two', () => {
+    const r = choosePdfs([pdf('Product Disclosure Statement.pdf'), pdf('PDS_2026.pdf'), pdf('Policy Wording.pdf'), pdf('Notes.pdf'), pdf('Certificate of Insurance.pdf'),
+      pdf('Tax Invoice.pdf'), { filename: 'logo.png', mimeType: 'image/png', content: new Uint8Array(10) }]);
+    expect(r.read.map((a) => a.filename)).toEqual(['Certificate of Insurance.pdf', 'Tax Invoice.pdf']);
+    expect(r.skipped).toEqual(['Product Disclosure Statement.pdf', 'PDS_2026.pdf', 'Policy Wording.pdf', 'Notes.pdf']);
+  });
+  it('skips anything huge (a booklet by another name)', () => {
+    expect(choosePdfs([pdf('Schedule.pdf', 3_000_000)]).read).toEqual([]);
+  });
+
+  it('reads the price from the certificate, never the PDS, and doesn’t store the PDF text', async () => {
+    const b64 = (s: string) => Buffer.from(s).toString('base64');
+    const raw = [`From: ${ME}`, 'To: trips@aleagueapart.com', 'Subject: Fwd: Your travel insurance policy', 'MIME-Version: 1.0',
+      'Content-Type: multipart/mixed; boundary="B"', '', '--B', 'Content-Type: text/plain; charset=utf-8', '',
+      'Thanks for choosing Cover-More. Your policy documents are attached.', '--B',
+      'Content-Type: application/pdf; name="Certificate of Insurance.pdf"', 'Content-Disposition: attachment; filename="Certificate of Insurance.pdf"', 'Content-Transfer-Encoding: base64', '', b64('%PDF certificate'), '--B',
+      'Content-Type: application/pdf; name="PDS.pdf"', 'Content-Disposition: attachment; filename="PDS.pdf"', 'Content-Transfer-Encoding: base64', '', b64('%PDF pds'), '--B--', ''].join('\r\n');
+    const m = { from: ME, to: 'trips@aleagueapart.com', raw: new Response(raw).body!, headers: new Headers(), rawSize: raw.length, canBeForwarded: true,
+      setReject: () => {}, forward: async () => ({}), reply: async () => {} } as unknown as ForwardableEmailMessage;
+    const e = env((input) => {
+      const msgs = (input as { messages: { content: string }[] }).messages;
+      expect(msgs[1].content).toContain('Total premium: $412.50 AUD');
+      return { response: JSON.stringify({ bookings: [{ type: 'other', name: 'Cover-More travel insurance', priceAmount: 412.5, priceCurrency: 'AUD', conf: 'CM123456' }] }) };
+    });
+    const converted: string[] = [];
+    (e.AI as unknown as { toMarkdown: unknown }).toMarkdown = vi.fn(async (docs: { name: string }[]) => docs.map((d) => {
+      converted.push(d.name);
+      return { id: '1', name: d.name, mimeType: 'application/pdf', format: 'markdown', tokens: 50, data: 'Policy number CM123456\nTotal premium: $412.50 AUD\nTravellers: N. Gerver, DOB 01/01/1980' };
+    }));
+    await worker.email(m, e);
+    expect(converted).toEqual(['Certificate of Insurance.pdf']);
+    const [entry] = inbox();
+    expect(entry.bookings[0]).toMatchObject({ type: 'other', name: 'Cover-More travel insurance', price: { amount: 412.5, currency: 'AUD' }, conf: 'CM123456' });
+    expect(entry.note).toBe('Also read the attached Certificate of Insurance.pdf. Skipped PDS.pdf.');
+    expect(entry.text).not.toContain('DOB');
+    expect(entry.text).not.toContain('412.50');
+  });
+});
