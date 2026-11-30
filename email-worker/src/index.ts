@@ -117,7 +117,7 @@ const SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          type: { type: 'string', enum: ['flight', 'stay', 'transport', 'restaurant', 'activity'] },
+          type: { type: 'string', enum: ['flight', 'stay', 'transport', 'restaurant', 'activity', 'other'] },
           conf: { type: 'string', maxLength: 80 }, priceAmount: { type: 'number' }, priceCurrency: { type: 'string', maxLength: 80 },
           airline: { type: 'string', maxLength: 80 }, flightNo: { type: 'string', maxLength: 80 }, from: { type: 'string', maxLength: 80 }, to: { type: 'string', maxLength: 80 },
           depDate: { type: 'string', maxLength: 80 }, depTime: { type: 'string', maxLength: 80 }, arrDate: { type: 'string', maxLength: 80 }, arrTime: { type: 'string', maxLength: 80 },
@@ -140,7 +140,10 @@ const PROMPT = `You extract travel bookings from a confirmation email. Reply wit
 Rules:
 - One entry per booking. A return trip or connection is one "flight" entry per flight.
 - type: flight (plane), stay (hotel, apartment, lodge), transport (train, bus, ferry, car hire, transfer, shuttle),
-  restaurant (table reservation), activity (tour, ticket, lift pass, show, museum, lesson).
+  restaurant (table reservation), activity (tour, ticket, lift pass, show, museum, lesson),
+  other (a purchase that isn't a trip booking: eSIM or SIM card, travel insurance, rail pass such as the JR Pass,
+  ski or snow gear, clothes, luggage). For other: name (short, e.g. "Ubigi eSIM Japan 10 GB"), date (purchase or
+  start date), priceAmount + priceCurrency, conf.
 - Dates as YYYY-MM-DD. If the email leaves out the year, use the trip dates given below to choose it.
   If you can't convert a date, copy it exactly as written (e.g. "Tue 26 Jan"); never leave out a date the email shows.
 - Times as 24-hour HH:MM in the LOCAL time printed in the email (or copy as written, e.g. "4:05 PM"). Never convert time zones.

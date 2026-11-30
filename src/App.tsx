@@ -285,6 +285,11 @@ export default function App() {
     if (m.type === 'flight') return { ...m, v: { ...m.v, status: 'booked', ...price, ...defined({ airline: b.airline, flightNo: b.flightNo, from: b.from, to: b.to, depDate: b.depDate, depTime: b.depTime, arrDate: b.arrDate || b.depDate, arrTime: b.arrTime, conf: b.conf, link: b.link }), ...withNote(m.v.notes) } };
     if (m.type === 'stay') return { ...m, v: { ...m.v, status: 'booked', ...price, ...defined({ name: b.name, address: b.address, checkIn: b.checkIn, checkOut: b.checkOut, checkInTime: b.checkInTime, checkOutTime: b.checkOutTime, conf: b.conf, link: b.link, mapsUrl: b.mapsUrl, localName: b.localName, localAddress: b.localAddress, phone: b.phone, locationName: m.v.locationName || guessLoc(`${b.city || ''} ${b.address || ''}`) || b.city }), ...withNote(m.v.notes) } };
     if (m.type === 'leg') return { ...m, v: { ...m.v, status: 'booked', ...price, ...defined({ mode: b.mode, operator: b.operator, fromName: b.fromName, toName: b.toName, date: b.date, depTime: b.depTime, arrDate: b.arrDate, arrTime: b.arrTime, conf: b.conf, link: b.link, fromLoc: m.v.fromLoc || guessLoc(b.fromName), toLoc: m.v.toLoc || guessLoc(b.toName) }), ...withNote(m.v.notes) } };
+    if (m.type === 'expense') {
+      const note = [b.conf && `Ref ${b.conf}`, b.cancelBy, b.link].filter(Boolean).join('\n');
+      return { ...m, v: { ...m.v, status: 'booked', ...defined({ title: m.v.title || b.name, date: b.date }), ...(b.price ? { priceDraft: fromMoney(b.price, home) } : {}),
+        ...(note ? { notes: [m.v.notes, note].filter(Boolean).join('\n') } : {}) } };
+    }
     if (m.type === 'item') {
       const ref = [b.conf && `Ref ${b.conf}`, b.partySize && `${b.partySize} people`, b.cancelBy].filter(Boolean).join(' · ');
       const loc = m.v.locationName || guessLoc(`${b.city || ''} ${b.address || ''}`) || b.city || (b.date ? dv.info[b.date]?.endLoc?.name : '') || '';
@@ -298,6 +303,7 @@ export default function App() {
     if (type === 'flight') newFlight(date);
     else if (type === 'stay') addStay(date);
     else if (type === 'transport') addLeg({ date });
+    else if (type === 'other') editExpense();
     else plan.newIdea({ kind: type === 'restaurant' ? 'restaurant' : 'activity' });
   };
   const inboxActions: InboxActions = {
@@ -448,6 +454,7 @@ export default function App() {
     ? { id: e.id, title: e.title, priceDraft: fromMoney(e.price, home), status: e.status, date: e.date || '', locationName: locationName(doc, e.locationId), notes: e.notes || '' }
     : { _new: true, id: uid(), title: '', priceDraft: fromMoney(undefined, home), status: 'booked', date: '', locationName: '', notes: '' } });
   const saveExpense = (v: ExpenseDraft) => {
+    doneInbox();
     update((x) => {
       const e: Expense = { id: v.id, title: v.title.trim(), status: v.status };
       const price = toMoney(v.priceDraft); if (price) e.price = price;

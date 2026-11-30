@@ -5,7 +5,8 @@ import { looseDate, looseTime, type DateContext } from './looseDates';
 import { parseCost } from './money';
 import { cleanPhone, copiedFrom, findLocalAddress, findLocalName, findPhone, hasCjk } from './local';
 
-export type BookingType = 'flight' | 'stay' | 'transport' | 'restaurant' | 'activity';
+/** 'other': a purchase that isn't a trip booking (eSIM, travel insurance, rail pass, gear): becomes an Other cost. */
+export type BookingType = 'flight' | 'stay' | 'transport' | 'restaurant' | 'activity' | 'other';
 
 /** One booking found in an email. All fields optional except type: emails vary. Dates YYYY-MM-DD, times HH:MM (local). */
 export interface Booking {
@@ -280,7 +281,7 @@ export function parseMarkup(html: string): Booking[] {
 }
 
 // ---------- tidying what the AI returns ----------
-const TYPES: BookingType[] = ['flight', 'stay', 'transport', 'restaurant', 'activity'];
+const TYPES: BookingType[] = ['flight', 'stay', 'transport', 'restaurant', 'activity', 'other'];
 const MODES = ['train', 'bus', 'ferry', 'car', 'transfer', 'other'];
 
 /**
@@ -348,7 +349,7 @@ export function findExisting(doc: TripDoc, b: Booking): Match | null {
     const f = doc.flights.find((x) => (c && norm(x.conf) === c && (!b.flightNo || norm(x.flightNo) === norm(b.flightNo))) || (b.flightNo && norm(x.flightNo) === norm(b.flightNo) && x.depDate === b.depDate));
     return f ? { type: 'flight', id: f.id, label: `${f.flightNo || 'Flight'} ${f.from}→${f.to}` } : null;
   }
-  if (!c) return null;
+  if (!c || b.type === 'other') return null;
   if (b.type === 'stay') { const x = doc.stays.find((y) => norm(y.conf) === c); return x ? { type: 'stay', id: x.id, label: x.name || 'Stay' } : null; }
   if (b.type === 'transport') { const x = doc.legs.find((y) => norm(y.conf) === c); return x ? { type: 'leg', id: x.id, label: x.operator || x.mode } : null; }
   const it = doc.items.find((y) => norm(y.booking).includes(c) || norm(y.notes).includes(c));
@@ -362,6 +363,7 @@ export const bookingTitle = (b: Booking): string => {
     case 'transport': return `${b.mode ? b.mode[0].toUpperCase() + b.mode.slice(1) : 'Transport'}: ${b.operator || ''} ${b.fromName || ''}${b.toName ? ' → ' + b.toName : ''}`.replace(/\s+/g, ' ');
     case 'restaurant': return `Restaurant: ${b.name || ''}`;
     case 'activity': return `Activity: ${b.name || ''}`;
+    case 'other': return `Cost: ${b.name || ''}`;
   }
 };
 

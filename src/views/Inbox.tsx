@@ -29,9 +29,10 @@ function details(b: Booking): string[] {
   if (b.type === 'flight') lines.push([b.airline, `${d(b.depDate)} ${b.depTime || ''}`.trim() && `Departs ${d(b.depDate)} ${b.depTime || ''}`.trim(), (b.arrDate || b.arrTime) && `Arrives ${b.arrDate && b.arrDate !== b.depDate ? d(b.arrDate) + ' ' : ''}${b.arrTime || ''}`.trim()].filter(Boolean).join(' · '));
   if (b.type === 'stay') lines.push([b.city, b.checkIn && `${d(b.checkIn)}${b.checkInTime ? ' ' + b.checkInTime : ''} → ${d(b.checkOut)}${b.checkOutTime ? ' ' + b.checkOutTime : ''}`, b.address].filter(Boolean).join(' · '));
   if (b.type === 'transport') lines.push([b.date && `${d(b.date)} ${b.depTime || ''}${b.arrTime ? '–' + b.arrTime : ''}`.trim(), b.arrDate && `arrives ${d(b.arrDate)}`].filter(Boolean).join(' · '));
+  if (b.type === 'other' && b.date) lines.push(d(b.date));
   if (b.type === 'restaurant' || b.type === 'activity') lines.push([b.date && `${d(b.date)} ${b.time || ''}`.trim(), b.city, b.partySize && `${b.partySize} people`, b.address].filter(Boolean).join(' · '));
   lines.push([b.conf && `Ref ${b.conf}`, b.price && fmtPrice(b.price)].filter(Boolean).join(' · '));
-  if (!lines[0] && !b.depDate && !b.checkIn && !b.date) lines.unshift('No date found: add it when you save');
+  if (b.type !== 'other' && !lines[0] && !b.depDate && !b.checkIn && !b.date) lines.unshift('No date found: add it when you save');
   return lines.filter(Boolean);
 }
 
@@ -93,8 +94,8 @@ function Entry({ e, doc, actions }: { e: InboxEntry; doc: TripDoc; actions: Inbo
         <div className="ie-manual">
           <span className="small">Add it by hand as:</span>
           <div className="row gap wrap">
-            {(['flight', 'stay', 'transport', 'restaurant', 'activity'] as BookingType[]).map((t) => (
-              <button key={t} className="btn sm" onClick={() => actions.addManual(e.id, t)}>{t === 'stay' ? 'Stay' : t === 'activity' ? 'Thing to do' : t === 'restaurant' ? 'Place to eat' : t[0].toUpperCase() + t.slice(1)}</button>
+            {(['flight', 'stay', 'transport', 'restaurant', 'activity', 'other'] as BookingType[]).map((t) => (
+              <button key={t} className="btn sm" onClick={() => actions.addManual(e.id, t)}>{t === 'stay' ? 'Stay' : t === 'activity' ? 'Thing to do' : t === 'restaurant' ? 'Place to eat' : t === 'other' ? 'Other cost' : t[0].toUpperCase() + t.slice(1)}</button>
             ))}
           </div>
         </div>

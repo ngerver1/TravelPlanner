@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findExisting, normalizeBookings, normalizeInbox, parseMarkup, splitIso } from './inbox';
+import { bookingTitle, findExisting, normalizeBookings, normalizeInbox, parseMarkup, splitIso } from './inbox';
 import { doc, flight, stay, leg } from './testutil';
 
 const ld = (o: unknown) => `<html><head><script type="application/ld+json">${JSON.stringify(o)}</script></head><body>Hi</body></html>`;
@@ -224,5 +224,19 @@ Tel: 03-5568-4411`;
       "reservationFor":{"@type":"FoodEstablishment","name":"鮨 かねさか","alternateName":"Sushi Kanesaka","telephone":"+81 3-5568-4411","address":"東京都中央区銀座8-10-3"}}</script>`;
     const [b] = enrich2(markup2(html), 'Your reservation is confirmed.', [], 'AUD', {}, true);
     expect(b).toMatchObject({ type: 'restaurant', name: 'Sushi Kanesaka', localName: '鮨 かねさか', localAddress: '東京都中央区銀座8-10-3', phone: '+81 3-5568-4411' });
+  });
+});
+
+describe('other costs from emails', () => {
+  it('keeps an eSIM / insurance purchase as an "other" booking', () => {
+    const [b] = normalizeBookings({ bookings: [{ type: 'other', name: 'Ubigi eSIM Japan 10 GB', priceAmount: 24.5, priceCurrency: 'AUD', date: '28 Nov 2026', conf: 'UB-77' }] }, { received: '2026-11-30' });
+    expect(b).toEqual({ type: 'other', name: 'Ubigi eSIM Japan 10 GB', price: { amount: 24.5, currency: 'AUD' }, date: '2026-11-28', conf: 'UB-77' });
+    expect(bookingTitle(b)).toBe('Cost: Ubigi eSIM Japan 10 GB');
+  });
+  it('never gets a map link or local name (not a place)', () => {
+    const [b] = enrichBookings(normalizeBookings({ bookings: [{ type: 'other', name: 'Travel insurance', priceAmount: 320, priceCurrency: 'AUD' }] }),
+      'Policy confirmed. 住所：〒100-0001 東京都千代田区1-1', [{ text: 'map', url: 'https://maps.google.com/?q=x' }]);
+    expect(b.mapsUrl).toBeUndefined();
+    expect(b.localAddress).toBeUndefined();
   });
 });
