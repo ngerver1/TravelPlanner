@@ -69,5 +69,6 @@ Known single-user / single-backend couplings (fine for now, don't spread them):
   queue/DB instead of the Gist file.
 - **Google key** lives in the trip settings (user's own key). Public version: a server-side or per-tenant key with quotas.
 - **AI** (Workers AI, free allowance) runs only in the email worker, with length caps and PDF filtering.
-- Files/attachments: assessed, not built. Leaning towards a private repo (or object storage later) behind a files
-  interface, with only metadata in the trip.
+- **Decided (Nov 2026): storage stays on the secret Gist, and there are no file attachments** (no documents or
+  images on bookings). A private-repo store with attachments was built and then reverted at the user's request.
+  Don't propose it again unless the user brings it up.
