@@ -264,10 +264,15 @@ function DayRoute({ points }: { points: RoutePoint[] }) {
                     <span className="muted small">{from.label} {i === 0 && <LocalButton className="sm" data={from.local} />}</span>
                     <span className="hop-arrow">↓</span><span><b>{p.label}</b> <LocalButton className="sm" data={p.local} /></span>
                   </span>
-                  <span className="hop-links">
-                    <a className="btn sm" href={directionsLink([p.query], from.query, undefined, 'transit') ?? '#'} target="_blank" rel="noreferrer">Transit ↗</a>
-                    <a className="btn sm ghost" href={directionsLink([p.query], from.query, undefined, 'walking') ?? '#'} target="_blank" rel="noreferrer">Walk ↗</a>
-                  </span>
+                  {p.via ? (
+                    // Booked transport: nothing to look up, just what's booked.
+                    <span className="hop-booked small"><ModeIcon mode={p.via.leg.mode} /> Booked: {legTitle(p.via.leg)}{p.via.leg.depTime ? ` · ${p.via.leg.depTime}` : ''}{p.via.leg.arrTime ? `–${p.via.leg.arrTime}` : ''}</span>
+                  ) : (
+                    <span className="hop-links">
+                      <a className="btn sm" href={directionsLink([p.query], from.query, undefined, 'transit') ?? '#'} target="_blank" rel="noreferrer">Transit ↗</a>
+                      <a className="btn sm ghost" href={directionsLink([p.query], from.query, undefined, 'walking') ?? '#'} target="_blank" rel="noreferrer">Walk ↗</a>
+                    </span>
+                  )}
                 </li>
               );
             })}

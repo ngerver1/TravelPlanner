@@ -820,3 +820,4 @@ a.btn{text-decoration:none;color:inherit}
 .wx-week li{display:grid;grid-template-columns:72px 22px 92px 1fr;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--line)}
 .wx-week li:first-child{border-top:0}
 .wx-week .ico{font-size:18px;color:var(--accent)}
+.hop-booked{display:inline-flex;align-items:center;gap:6px;color:var(--ink2);font-weight:600}

@@ -1,7 +1,7 @@
 // What goes on the map: ideas and stays with a position, filtered by day or location; and a day's route.
 import type { Derived } from './derive';
 import { dayStops } from './plan';
-import type { Item, LocalText, Place, Stay, TripDoc } from './types';
+import type { Item, LocalText, Place, Stay, TransportLeg, TripDoc } from './types';
 import { airportQuery, placeQuery } from './maps';
 import { cardFor, type LocalCardData } from './local';
 
@@ -56,14 +56,36 @@ export function dayRoute(doc: TripDoc, dv: Derived, date: string): MapPoint[] {
  * start = arrival airport / transport stop if you arrive today, else last night's stay;
  * then the day's stops in order; end = departure airport / transport stop if you leave today, else tonight's stay.
  */
-export interface RoutePoint { label: string; query: string; kind: 'start' | 'stop' | 'end'; local?: LocalCardData }
+export interface RoutePoint {
+  label: string; query: string; kind: 'start' | 'stop' | 'end'; local?: LocalCardData;
+  /** You get here by booked transport (bus, train…), not by walking/transit you'd look up. */
+  via?: { leg: TransportLeg };
+}
 
 const localOf = (english: string, local: LocalText | undefined, phone: string | undefined, place: Place | undefined, context: string) => {
   const card = cardFor(english, local, { phone, pos: hasPos(place) ? { lat: place.lat, lng: place.lng } : null, context });
   return card ? { local: card } : {};
 };
 
-/** The day as an ordered list of places (label for display, query for Google Maps). See dayRouteQueries. */
+/** Usual times for plans without one (as on Today), to put them in order around booked transport. */
+const USUAL: Record<string, string> = { breakfast: '08:00', morning: '09:30', lunch: '12:30', afternoon: '14:30', dinner: '19:00', evening: '20:30' };
+const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w.length > 2 && !['the', 'and', 'hotel', 'hotels', 'resort', 'station', 'stn'].includes(w));
+/** "Grand Blissen Hotel" and "Grand Blissen Hotel Jozankei": the same place (the shorter name's words, at least two, are all in the longer). */
+export function samePlace(a: string, b: string): boolean {
+  const x = words(a), y = words(b);
+  if (!x.length || !y.length) return a.trim().toLowerCase() === b.trim().toLowerCase();
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  // Needs two real words in common: "Sapporo Station" and "Sapporo TV Tower" are different places.
+  return short.length >= 2 ? short.every((w) => long.includes(w)) : x.join(' ') === y.join(' ');
+}
+
+/**
+ * The day as an ordered list of places (label for display, query for Google Maps), in time order:
+ * start = arrival airport after a flight / where an overnight leg arrives / last night's stay;
+ * then the day's plans and same-day transport bookings in time order (a booking adds where it leaves from and
+ * where it arrives, the hop between them marked `via`); end = departure airport before an overnight flight /
+ * where an overnight leg leaves from / tonight's stay. The same place twice in a row is listed once.
+ */
 export function dayRoutePoints(doc: TripDoc, dv: Derived, date: string): RoutePoint[] {
   const x = dv.info[date];
   if (!x) return [];
@@ -75,20 +97,47 @@ export function dayRoutePoints(doc: TripDoc, dv: Derived, date: string): RoutePo
     const q = name ? [name, area(locId)].filter(Boolean).join(', ') : area(locId);
     return q ? { label: name || area(locId)!, query: q, kind, ...localOf(name || area(locId)!, local, undefined, undefined, area(locId) || '') } : undefined;
   };
-  const stops: RoutePoint[] = dayStops(doc, date).map((e) => ({ label: e.item.title || 'Untitled', query: placeQuery(e.item.place, e.item.title, area(e.item.locationId)), kind: 'stop',
-    ...localOf(e.item.place?.name || e.item.title, e.item.local, e.item.phone, e.item.place, `${e.item.place?.address || ''} ${area(e.item.locationId) || ''}`) }));
   const arrLeg = x.legArr.find((l) => !l.itemId);
-  const depLeg = x.legDep.find((l) => !l.itemId);
-  // A flight that lands the same day: the day's plans happen after landing, so start at the arrival airport.
-  // One that lands on a later day (overnight): the day ends at the departure airport.
+  // Flights: one landing today starts the day at the arrival airport (plans happen after landing);
+  // one landing on a later day (overnight) ends the day at the departure airport.
   const landsToday = x.dep.filter((f) => f.arrDate === date).pop();
   const leavesTonight = x.dep.find((f) => f.arrDate && f.arrDate > date);
+  const overnightLeg = x.legDep.find((l) => !l.itemId && !!l.arrDate);
   const origin = landsToday?.to ? airport(landsToday.to, 'start') : x.arr[0]?.to ? airport(x.arr[0].to, 'start')
     : arrLeg ? legPt(arrLeg.toName, arrLeg.toLocationId, 'start', arrLeg.toLocal) : stayPt(x.last[0], 'start');
   const destination = leavesTonight?.from ? airport(leavesTonight.from, 'end')
-    : depLeg ? legPt(depLeg.fromName, depLeg.fromLocationId, 'end', depLeg.fromLocal) : stayPt(x.tonight[0], 'end');
-  if (!stops.length && !(origin && destination && origin.query !== destination.query)) return [];
-  return [origin, ...stops, destination].filter((p): p is RoutePoint => !!p);
+    : overnightLeg ? legPt(overnightLeg.fromName, overnightLeg.fromLocationId, 'end', overnightLeg.fromLocal) : stayPt(x.tonight[0], 'end');
+
+  // The middle of the day, in time order: plans (their time, else the usual time for their slot or meal) and
+  // same-day transport bookings (not ones tied to a plan: those are "getting there" for that plan).
+  type Ev = { t: string; i: number; pts: RoutePoint[] };
+  const evs: Ev[] = [];
+  dayStops(doc, date).forEach((e, i) => evs.push({ t: e.placement.time || USUAL[e.placement.meal || e.placement.slot || ''] || '23:58', i, pts: [{
+    label: e.item.title || 'Untitled', query: placeQuery(e.item.place, e.item.title, area(e.item.locationId)), kind: 'stop',
+    ...localOf(e.item.place?.name || e.item.title, e.item.local, e.item.phone, e.item.place, `${e.item.place?.address || ''} ${area(e.item.locationId) || ''}`) }] }));
+  x.legDep.filter((l) => !l.itemId && !l.arrDate).forEach((l, i) => {
+    const from = legPt(l.fromName, l.fromLocationId, 'stop', l.fromLocal), to = legPt(l.toName, l.toLocationId, 'stop', l.toLocal);
+    evs.push({ t: l.depTime || '23:59', i: 1000 + i, pts: [from, to && { ...to, via: { leg: l } }].filter((p): p is RoutePoint => !!p) });
+  });
+  evs.sort((a, b) => a.t.localeCompare(b.t) || a.i - b.i);
+
+  const pts: RoutePoint[] = [];
+  const push = (p: RoutePoint | undefined) => {
+    if (!p) return;
+    const last = pts[pts.length - 1];
+    // The same place twice in a row: keep one (a hotel's own entry wins, keeping how you got there).
+    if (last && (last.query === p.query || samePlace(last.label, p.label))) {
+      pts[pts.length - 1] = p.kind === 'end' || p.kind === 'start' ? { ...p, ...(last.via ? { via: last.via } : {}) } : { ...last, ...(p.via ? { via: p.via } : {}) };
+      return;
+    }
+    pts.push(p);
+  };
+  push(origin);
+  evs.forEach((e) => e.pts.forEach(push));
+  push(destination);
+  const middle = evs.length > 0;
+  if (!middle && !(origin && destination && origin.query !== destination.query)) return [];
+  return pts.length > 1 ? pts : [];
 }
 
 /**

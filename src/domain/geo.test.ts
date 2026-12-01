@@ -85,3 +85,48 @@ describe('day route points', () => {
     expect(pts.map((p) => `${p.kind}:${p.label}`)).toEqual(['start:Hotel', 'stop:a', 'stop:b', 'stop:c', 'end:Hotel']);
   });
 });
+
+import { leg, stay as mkStay } from './testutil';
+import { samePlace } from './geo';
+describe('day route with booked transport (Sapporo → Jozankei)', () => {
+  const day = () => {
+    const d = trip();
+    d.locations.push({ id: 'jozankei', name: 'Jozankei' });
+    d.stays = [mkStay({ name: 'Sapporo Inn', locationId: 'tokyo', checkIn: '2027-01-01', checkOut: '2027-01-02' }),
+      mkStay({ name: 'Grand Blissen Hotel Jozankei', locationId: 'jozankei', checkIn: '2027-01-02', checkOut: '2027-01-03' })];
+    d.legs = [leg({ mode: 'bus', operator: 'Resort Liner', fromName: 'JR Sapporo Station North Exit Group Bus Stop', toName: 'Grand Blissen Hotel',
+      fromLocationId: 'tokyo', toLocationId: 'jozankei', date: '2027-01-02', depTime: '15:30', arrTime: '16:30' })];
+    return d;
+  };
+  it('plans before the bus, then the bus stop, the booked ride, and the hotel (no made-up hops)', () => {
+    const d = day();
+    d.items = d.items.slice(0, 1);
+    d.items[0].title = 'Ski Jumping World Cup';
+    d.items[0].place = { name: 'Okurayama' };
+    d.items[0].placements = [{ date: '2027-01-02', slot: 'morning', order: 0 }];
+    const pts = dayRoutePoints(d, derive(d), '2027-01-02');
+    expect(pts.map((p) => `${p.label}${p.via ? ' (by bus)' : ''}`)).toEqual([
+      'Sapporo Inn', 'Ski Jumping World Cup', 'JR Sapporo Station North Exit Group Bus Stop', 'Grand Blissen Hotel Jozankei (by bus)']);
+  });
+  it('a plan at the hotel after arriving is the same place, not another hop', () => {
+    const d = day();
+    d.items = d.items.slice(0, 1);
+    d.items[0].title = 'Grand Blissen Hotel';
+    d.items[0].kind = 'restaurant';
+    d.items[0].placements = [{ date: '2027-01-02', meal: 'dinner', order: 0 }];
+    const pts = dayRoutePoints(d, derive(d), '2027-01-02');
+    expect(pts.map((p) => p.label)).toEqual(['Sapporo Inn', 'JR Sapporo Station North Exit Group Bus Stop', 'Grand Blissen Hotel Jozankei']);
+    expect(pts[2].via?.leg.operator).toBe('Resort Liner');
+  });
+  it('a plan after the bus comes after it, in time order', () => {
+    const d = day();
+    d.items = d.items.slice(0, 1);
+    d.items[0].title = 'Onsen walk';
+    d.items[0].placements = [{ date: '2027-01-02', slot: 'evening', order: 0 }];
+    expect(dayRoutePoints(d, derive(d), '2027-01-02').map((p) => p.label)).toEqual(['Sapporo Inn', 'JR Sapporo Station North Exit Group Bus Stop', 'Grand Blissen Hotel', 'Onsen walk', 'Grand Blissen Hotel Jozankei']);
+  });
+  it('same place, by name', () => {
+    expect(samePlace('Grand Blissen Hotel', 'Grand Blissen Hotel Jozankei')).toBe(true);
+    expect(samePlace('Sapporo Station', 'Sapporo TV Tower')).toBe(false);
+  });
+});
