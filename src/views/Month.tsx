@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon, ModeIcon } from '../components/Icons';
 import { fmt, todayStr } from '../domain/dates';
 import { STATUS_LABEL } from '../domain/constants';
@@ -7,6 +7,7 @@ import { barsInWeek, locationRuns, monthBars, weeksCovering, type MonthBarItem }
 import type { Flight, Stay, TransportLeg } from '../domain/types';
 import { legChipText } from './Overview';
 import { cssVars, dayStripe } from '../components/ui';
+import { placeCode } from '../domain/locations';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -64,7 +65,7 @@ export function MonthView({ dv, onDay, onStay, onFlight, onAddStay, onLeg, onAdd
                 {locationRuns(wk, (d) => { const e = inTrip(d) ? dv.info[d]?.endLoc : null; return e?.id ? { id: e.id, name: e.name } : null; }).map((r) => (
                   <div key={'p' + r.from + r.id} className="mv-place" style={{ gridColumn: `${r.from} / ${r.to}` }} aria-hidden="true">
                     {/* On its own colour, so it reads cleanly where the stripe changes colour (travel days). */}
-                    <span style={cssVars({ '--pc': dv.locById.get(r.id) ? colorOf(dv.locById.get(r.id)!).solid : undefined })} title={r.name}>{r.name}</span>
+                    <PlaceTag name={r.name} code={placeCode(dv.locById.get(r.id) ?? { name: r.name })} color={dv.locById.get(r.id) ? colorOf(dv.locById.get(r.id)!).solid : undefined} />
                   </div>
                 ))}
                 {wb.map((b) => {
@@ -117,4 +118,25 @@ export function MonthView({ dv, onDay, onStay, onFlight, onAddStay, onLeg, onAdd
       </div>
     </div>
   );
+}
+
+/** A place's name on its own colour; its 3-letter code instead when the name would be cut off (e.g. one day on a phone). */
+function PlaceTag({ name, code, color }: { name: string; code: string; color?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [short, setShort] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current, box = el?.parentElement;
+    if (!el || !box) return;
+    const check = () => {
+      el.textContent = name;
+      const tooLong = el.scrollWidth > box.clientWidth + 1;
+      el.textContent = tooLong ? code : name;
+      setShort(tooLong);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [name, code]);
+  return <span ref={ref} className={short ? 'code' : ''} style={cssVars({ '--pc': color })} title={name}>{short ? code : name}</span>;
 }

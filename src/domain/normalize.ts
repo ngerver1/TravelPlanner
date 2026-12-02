@@ -137,6 +137,7 @@ export function normalizeDoc(raw: unknown): TripDoc {
     if (seen.has(loc.id)) continue;
     seen.add(loc.id);
     if (num(l.colorIndex) != null) loc.colorIndex = Math.max(0, Math.floor(num(l.colorIndex)!));
+    if (/^[A-Za-z]{3}$/.test(str(l.code).trim())) loc.code = str(l.code).trim().toUpperCase();
     const place = normPlace(l.place);
     if (place) loc.place = place;
     doc.locations.push(loc);

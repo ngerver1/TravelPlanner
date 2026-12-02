@@ -349,7 +349,7 @@ export default function App() {
   const locActions: LocationActions = {
     open: (id) => go({ page: 'location', id }),
     add: (name) => { update((x) => { ensureLocation(x, name); }); toast(`Added ${name}`); },
-    patch: (id, p) => update((x) => { x.locations = x.locations.map((l) => { if (l.id !== id) return l; const n = { ...l, ...p }; if (p.colorIndex === undefined && 'colorIndex' in p) delete n.colorIndex; return n; }); }),
+    patch: (id, p) => update((x) => { x.locations = x.locations.map((l) => { if (l.id !== id) return l; const n = { ...l, ...p }; if (p.colorIndex === undefined && 'colorIndex' in p) delete n.colorIndex; if ('code' in p && !p.code) delete n.code; return n; }); }),
     remove: (id) => update((x) => { x.locations = x.locations.filter((l) => l.id !== id); }),
     assignDates: (name) => setModal({ type: 'range', v: { from: firstUncovered, to: firstUncovered, loc: name, loc2: '' } }),
   };

@@ -39,3 +39,18 @@ describe('place names in the calendar stripe', () => {
     expect(locationRuns(['a', 'b', 'c', 'd'], (d) => (d === 'c' ? null : r))).toEqual([{ from: 1, to: 5, id: 'r', name: 'Rusutsu' }, { from: 7, to: 9, id: 'r', name: 'Rusutsu' }]);
   });
 });
+
+import { placeCode, suggestCode } from './locations';
+import { normalizeDoc } from './normalize';
+describe('3-letter place codes (optional)', () => {
+  it('suggests one when there is none', () => {
+    expect(['Hong Kong', 'Sapporo', 'Jozankei', 'Rusutsu', 'Tokyo', 'New Chitose', 'Niseko Hirafu Village', 'Ōsaka'].map(suggestCode))
+      .toEqual(['HKG', 'SAP', 'JOZ', 'RUS', 'TOK', 'NCE', 'NHE', 'OSA']);
+  });
+  it('uses yours if set; it’s optional and old trips load without it', () => {
+    expect(placeCode({ name: 'Sapporo', code: 'SPK' })).toBe('SPK');
+    expect(placeCode({ name: 'Sapporo' })).toBe('SAP');
+    const d = normalizeDoc({ locations: [{ id: 'a', name: 'Sapporo', code: 'spk' }, { id: 'b', name: 'Tokyo', code: 'TOKYO' }, { id: 'c', name: 'Old' }] });
+    expect(d.locations.map((l) => l.code)).toEqual(['SPK', undefined, undefined]);
+  });
+});

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { suggestCode } from '../domain/locations';
 import { PlaceWeather } from '../components/Weather';
 import { Icon } from '../components/Icons';
 import { fmt, fmtShort, addDays } from '../domain/dates';
@@ -75,6 +76,7 @@ export function LocationPage({ doc, dv, id, actions, plan, onBack }: {
 }) {
   const loc = dv.locById.get(id);
   const [name, setName] = useState(loc?.name || '');
+  const [code, setCode] = useState(loc?.code || '');
   if (!loc) return <div className="page"><button className="link" onClick={onBack}>‹ Locations</button><p className="empty">That location no longer exists.</p></div>;
   const c = dv.colorOf(loc);
   const days = dv.locDays.get(id) || [];
@@ -88,6 +90,13 @@ export function LocationPage({ doc, dv, id, actions, plan, onBack }: {
         <input className="lp-name" style={{ color: c.fg }} value={name} onChange={(e) => setName(e.target.value)}
           onBlur={() => name.trim() && name.trim() !== loc.name && actions.patch(id, { name: name.trim() })}
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Location name" />
+        <label className="lp-code" title="Optional: shown in the calendar where the name doesn't fit">
+          <span className="muted small">Code</span>
+          <input value={code} maxLength={3} placeholder={suggestCode(name || loc.name)} autoCapitalize="characters" spellCheck={false}
+            onChange={(e) => setCode(e.target.value.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3))}
+            onBlur={() => { const c = code.length === 3 ? code : ''; if (c !== (loc.code || '')) actions.patch(id, { code: c || undefined }); if (code && code.length !== 3) setCode(loc.code || ''); }}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Short code (optional, 3 letters)" />
+        </label>
         <div className="swatches" role="group" aria-label="Colour">
           {PICKER.map((i) => <button key={i} type="button" className={'sw' + (loc.colorIndex === i ? ' on' : '')} style={{ background: swatchAt(i).solid }} onClick={() => actions.patch(id, { colorIndex: i })} aria-label={`Colour ${i + 1}`} />)}
           {loc.colorIndex != null && <button type="button" className="link sm" onClick={() => actions.patch(id, { colorIndex: undefined })}>auto</button>}

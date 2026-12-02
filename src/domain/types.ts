@@ -65,6 +65,8 @@ export interface Location {
   name: string;
   colorIndex?: number;
   place?: Place;
+  /** Optional 3-letter code (e.g. HKG), shown where the name doesn't fit. Without one, a suggestion is used. */
+  code?: string;
 }
 
 export interface DayOverride {
