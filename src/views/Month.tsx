@@ -62,8 +62,10 @@ export function MonthView({ dv, onDay, onStay, onFlight, onAddStay, onLeg, onAdd
                 })}
                 {/* The place's name, once across its run of days, in the colour stripe. */}
                 {locationRuns(wk, (d) => { const e = inTrip(d) ? dv.info[d]?.endLoc : null; return e?.id ? { id: e.id, name: e.name } : null; }).map((r) => (
-                  <div key={'p' + r.from + r.id} className="mv-place" style={{ gridColumn: `${r.from} / ${r.to}` }}
-                    title={r.name} aria-hidden="true">{r.name}</div>
+                  <div key={'p' + r.from + r.id} className="mv-place" style={{ gridColumn: `${r.from} / ${r.to}` }} aria-hidden="true">
+                    {/* On its own colour, so it reads cleanly where the stripe changes colour (travel days). */}
+                    <span style={cssVars({ '--pc': dv.locById.get(r.id) ? colorOf(dv.locById.get(r.id)!).solid : undefined })} title={r.name}>{r.name}</span>
+                  </div>
                 ))}
                 {wb.map((b) => {
                   const it = b.item;
