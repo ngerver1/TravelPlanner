@@ -48,3 +48,20 @@ export function monthBars(stays: Stay[], uncovered: { from: string; to: string }
   for (const u of uncovered) spans.push({ item: { kind: 'gap', ...u }, start: u.from, end: addDays(u.to, 1) });
   return packLanes(spans);
 }
+
+/**
+ * Runs of days in the same place within one calendar week, for writing the place's name once across them in the
+ * calendar's colour stripe. `place(d)` is where the day ends (null: no place / outside the trip).
+ * Columns are the week grid's (two per day, 1-based): a run covers `from` up to, not including, `to`.
+ */
+export function locationRuns(week: string[], place: (d: string) => { id: string; name: string } | null): { from: number; to: number; id: string; name: string }[] {
+  const runs: { from: number; to: number; id: string; name: string }[] = [];
+  week.forEach((d, i) => {
+    const p = place(d);
+    const last = runs[runs.length - 1];
+    if (!p) return;
+    if (last && last.id === p.id && last.to === 2 * i + 1) last.to = 2 * i + 3;
+    else runs.push({ from: 2 * i + 1, to: 2 * i + 3, id: p.id, name: p.name });
+  });
+  return runs;
+}

@@ -3,7 +3,7 @@ import { Icon, ModeIcon } from '../components/Icons';
 import { fmt, todayStr } from '../domain/dates';
 import { STATUS_LABEL } from '../domain/constants';
 import { flightLabel, type Derived } from '../domain/derive';
-import { barsInWeek, monthBars, weeksCovering, type MonthBarItem } from '../domain/month';
+import { barsInWeek, locationRuns, monthBars, weeksCovering, type MonthBarItem } from '../domain/month';
 import type { Flight, Stay, TransportLeg } from '../domain/types';
 import { legChipText } from './Overview';
 import { cssVars, dayStripe } from '../components/ui';
@@ -57,10 +57,14 @@ export function MonthView({ dv, onDay, onStay, onFlight, onAddStay, onLeg, onAdd
                       onClick={() => inTrip(d) && onDay(d)} onKeyDown={(e) => e.key === 'Enter' && inTrip(d) && onDay(d)} />,
                     <div key={'l' + d} className={'mv-label' + (other ? ' other' : '') + (inTrip(d) ? ' trip' : ' off') + (d === t ? ' today' : '')} style={{ gridColumn: col }}>
                       <span className="mv-num">{fmt(d, { day: 'numeric' })}{showMonth && <span className="mv-mon"> {fmt(d, { month: 'short' })}</span>}</span>
-                      {!other && x?.loc && <span className="mv-loc" style={{ color: c!.fg }}>{x.loc.a.name}{x.loc.b ? ' → ' + x.loc.b.name : ''}</span>}
                     </div>,
                   ];
                 })}
+                {/* The place's name, once across its run of days, in the colour stripe. */}
+                {locationRuns(wk, (d) => { const e = inTrip(d) ? dv.info[d]?.endLoc : null; return e?.id ? { id: e.id, name: e.name } : null; }).map((r) => (
+                  <div key={'p' + r.from + r.id} className="mv-place" style={{ gridColumn: `${r.from} / ${r.to}` }}
+                    title={r.name} aria-hidden="true">{r.name}</div>
+                ))}
                 {wb.map((b) => {
                   const it = b.item;
                   const cls = 'mv-bar' + (it.kind === 'gap' ? ' gap' : ` st-${it.stay.status}`) + (b.openLeft ? ' ol' : '') + (b.openRight ? ' or' : '');
@@ -107,7 +111,7 @@ export function MonthView({ dv, onDay, onStay, onFlight, onAddStay, onLeg, onAdd
         <span><i className="mv-key st-planned" /> planned</span>
         <span><i className="mv-key st-idea" /> idea</span>
         <span><i className="mv-key gap" /> no stay</span>
-        <span>Stripe above each day = its location · tap a bar or flight to edit, a day to open it</span>
+        <span>Coloured stripe = where you are (a split stripe: you move that day) · tap a bar or flight to edit, a day to open it</span>
       </div>
     </div>
   );

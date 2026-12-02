@@ -25,3 +25,17 @@ describe('month view layout', () => {
     expect(barsInWeek(bars, wk2)).toEqual([{ item: 'x', lane: 0, from: 1, to: 4, openLeft: true, openRight: false }]);
   });
 });
+
+import { locationRuns } from './month';
+describe('place names in the calendar stripe', () => {
+  it('one name per run of days in the same place, per week', () => {
+    const where: Record<string, { id: string; name: string } | null> = {
+      '2027-01-18': null, '2027-01-19': null, '2027-01-20': null, '2027-01-21': null,
+      '2027-01-22': { id: 'hk', name: 'Hong Kong' }, '2027-01-23': { id: 's', name: 'Sapporo' }, '2027-01-24': { id: 'r', name: 'Rusutsu' },
+    };
+    expect(locationRuns(Object.keys(where), (d) => where[d])).toEqual([
+      { from: 9, to: 11, id: 'hk', name: 'Hong Kong' }, { from: 11, to: 13, id: 's', name: 'Sapporo' }, { from: 13, to: 15, id: 'r', name: 'Rusutsu' }]);
+    const r = { id: 'r', name: 'Rusutsu' };
+    expect(locationRuns(['a', 'b', 'c', 'd'], (d) => (d === 'c' ? null : r))).toEqual([{ from: 1, to: 5, id: 'r', name: 'Rusutsu' }, { from: 7, to: 9, id: 'r', name: 'Rusutsu' }]);
+  });
+});
