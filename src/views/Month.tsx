@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon, ModeIcon } from '../components/Icons';
 import { fmt, todayStr } from '../domain/dates';
 import { STATUS_LABEL } from '../domain/constants';
@@ -7,7 +7,6 @@ import { barsInWeek, locationRuns, monthBars, weeksCovering, type MonthBarItem }
 import type { Flight, Stay, TransportLeg } from '../domain/types';
 import { legChipText } from './Overview';
 import { cssVars, dayStripe } from '../components/ui';
-import { placeCode } from '../domain/locations';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -29,6 +28,10 @@ export function MonthView({ dv, onDay, onStay, onFlight, onAddStay, onLeg, onAdd
     }
     return m;
   }, [dv.flights]);
+  // Places whose name doesn't fit on at least one of their tags: they show their code (if set) on every tag.
+  const [tight, setTight] = useState<Record<string, boolean>>({});
+  const report = useCallback((key: string, over: boolean) => setTight((t) => (t[key] === over ? t : { ...t, [key]: over })), []);
+  const tightIds = new Set(Object.entries(tight).filter(([, v]) => v).map(([k]) => k.split('|')[0]));
   const t = todayStr();
   const inTrip = (d: string) => d >= start && d <= end;
 
@@ -65,7 +68,8 @@ export function MonthView({ dv, onDay, onStay, onFlight, onAddStay, onLeg, onAdd
                 {locationRuns(wk, (d) => { const e = inTrip(d) ? dv.info[d]?.endLoc : null; return e?.id ? { id: e.id, name: e.name } : null; }).map((r) => (
                   <div key={'p' + r.from + r.id} className="mv-place" style={{ gridColumn: `${r.from} / ${r.to}` }} aria-hidden="true">
                     {/* On its own colour, so it reads cleanly where the stripe changes colour (travel days). */}
-                    <PlaceTag name={r.name} code={placeCode(dv.locById.get(r.id) ?? { name: r.name })} color={dv.locById.get(r.id) ? colorOf(dv.locById.get(r.id)!).solid : undefined} />
+                    <PlaceTag name={r.name} code={dv.locById.get(r.id)?.code} useCode={tightIds.has(r.id)}
+                      color={dv.locById.get(r.id) ? colorOf(dv.locById.get(r.id)!).solid : undefined} onFit={(over) => report(`${r.id}|${wk[0]}|${r.from}`, over)} />
                   </div>
                 ))}
                 {wb.map((b) => {
@@ -120,23 +124,30 @@ export function MonthView({ dv, onDay, onStay, onFlight, onAddStay, onLeg, onAdd
   );
 }
 
-/** A place's name on its own colour; its 3-letter code instead when the name would be cut off (e.g. one day on a phone). */
-function PlaceTag({ name, code, color }: { name: string; code: string; color?: string }) {
+/** Width of some text in an element's font (no layout needed). */
+const measure = (() => { let c: CanvasRenderingContext2D | null = null; return (text: string, el: Element) => {
+  c ??= document.createElement('canvas').getContext('2d');
+  if (!c) return 0;
+  const st = getComputedStyle(el);
+  c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+  return c.measureText(text).width + parseFloat(st.paddingLeft) + parseFloat(st.paddingRight);
+}; })();
+
+/**
+ * A place's name on its own colour. Reports whether the full name fits its run of days, so the calendar can show
+ * the place's code (if you set one) on all of its tags, never a mix of name and code for the same place.
+ */
+function PlaceTag({ name, code, useCode, color, onFit }: { name: string; code?: string; useCode: boolean; color?: string; onFit: (tooLong: boolean) => void }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [short, setShort] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current, box = el?.parentElement;
     if (!el || !box) return;
-    const check = () => {
-      el.textContent = name;
-      const tooLong = el.scrollWidth > box.clientWidth + 1;
-      el.textContent = tooLong ? code : name;
-      setShort(tooLong);
-    };
+    const check = () => onFit(measure(name, el) > box.clientWidth + 1);
     check();
     const ro = new ResizeObserver(check);
     ro.observe(box);
     return () => ro.disconnect();
-  }, [name, code]);
-  return <span ref={ref} className={short ? 'code' : ''} style={cssVars({ '--pc': color })} title={name}>{short ? code : name}</span>;
+  }, [name, onFit]);
+  const shown = useCode && code ? code : name;
+  return <span ref={ref} className={shown === code ? 'code' : ''} style={cssVars({ '--pc': color })} title={name}>{shown}</span>;
 }
