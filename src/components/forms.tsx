@@ -6,7 +6,9 @@ import type { ActivityCategory, Flight, ItemKind, ItemSize, Meal, Slot, Stay, St
 import type { DayInfo } from '../domain/derive';
 import { ConfirmDel, Field, Modal, Seg, StatusSelect, useForm } from './ui';
 import { LocationSelect } from './LocationSelect';
-import { parseMapsUrl } from '../domain/maps';
+import { parseMapsUrl, placeLink } from '../domain/maps';
+import { hasGoogle, locatePlace, type GeoResult } from '../sync/google';
+import { useEffect, useRef, useState } from 'react';
 import { MoneyField, type MoneyDraft } from './MoneyField';
 import { FindOnMap, type Pos } from './FindOnMap';
 import { LocalFields } from './LocalFields';
@@ -75,9 +77,11 @@ export function StayForm({ initial, onSave, onDelete, onClose }: {
         <LocalFields name={f.localName} address={f.localAddress} onChange={(v) => setF((p) => ({ ...p, ...v }))}
           english={f.name} context={f.address || f.locationName} pos={f.pos} />
         <Field label="Phone (optional)"><input {...bind('phone')} type="tel" inputMode="tel" /></Field>
-        <MapsLinkField value={f.mapsUrl} onChange={(url, parsed) => setF((p) => ({ ...p, mapsUrl: url, name: p.name || parsed?.name || '', pos: parsed?.lat != null ? { lat: parsed.lat, lng: parsed.lng! } : p.pos }))} />
+        <MapsLinkField value={f.mapsUrl} onChange={(url, parsed) => setF((p) => ({ ...p, mapsUrl: url, name: p.name || parsed?.name || '', pos: parsed?.lat != null ? { lat: parsed.lat, lng: parsed.lng! } : p.pos }))}
+          findWith={[f.name, f.address || f.locationName].filter(Boolean).join(', ')} near={f.pos}
+          onLocated={(pos, r) => setF((p) => ({ ...p, pos, name: p.name || r.name, address: p.address || r.address.split(',').slice(0, 3).join(',') }))} />
         <FindOnMap value={f.pos} query={[f.name, f.address || f.locationName].filter(Boolean).join(', ')}
-          onChange={(pos, r) => setF((p) => ({ ...p, pos, address: p.address || r?.address.split(',').slice(0, 3).join(',') || '' }))} />
+          onChange={(pos, r) => setF((p) => ({ ...p, pos, address: p.address || r?.address.split(',').slice(0, 3).join(',') || '', mapsUrl: p.mapsUrl || (r?.placeId ? placeLink(r.name, r.placeId) : '') }))} />
         <Field label="Check-in"><DateInput {...bind('checkIn')} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, checkIn: v, checkOut: !p.checkOut || p.checkOut <= v ? (v ? addDays(v, 1) : '') : p.checkOut })); }} /></Field>
         <Field label="Check-out" hint={n > 0 ? `${n} night${n > 1 ? 's' : ''}` : f.checkIn && f.checkOut ? 'Check-out must be after check-in' : ''}><DateInput {...bind('checkOut')} /></Field>
         <Field label="Check-in time (optional)"><TimeInput {...bind('checkInTime')} /></Field>
@@ -183,14 +187,15 @@ export function ItemForm({ initial, trip, onSave, onDelete, onClose, onMove }: {
           ...p, mapsUrl: url, pos: parsed?.lat != null ? { lat: parsed.lat, lng: parsed.lng! } : p.pos,
           placeName: p.placeName || parsed?.name || '',
           title: p.title || parsed?.name || '',
-        }))} />
+        }))} findWith={[f.placeName || f.title, f.placeAddress || f.locationName].filter(Boolean).join(', ')} near={f.pos}
+          onLocated={(pos, r) => setF((p) => ({ ...p, pos, title: p.title || r.name, placeAddress: p.placeAddress || r.address.split(',').slice(0, 3).join(',') }))} />
         <Field label="Place name"><input {...bind('placeName')} placeholder="If different from the title" /></Field>
         <Field label="Address"><input {...bind('placeAddress')} /></Field>
         <LocalFields name={f.localName} address={f.localAddress} onChange={(v) => setF((p) => ({ ...p, ...v }))}
           english={f.placeName || f.title} context={f.placeAddress || f.locationName} pos={f.pos} />
         <Field label="Phone (optional)"><input {...bind('phone')} type="tel" inputMode="tel" /></Field>
         <FindOnMap value={f.pos} query={[f.placeName || f.title, f.placeAddress || f.locationName].filter(Boolean).join(', ')}
-          onChange={(pos, r) => setF((p) => ({ ...p, pos, placeAddress: p.placeAddress || r?.address.split(',').slice(0, 3).join(',') || '' }))} />
+          onChange={(pos, r) => setF((p) => ({ ...p, pos, placeAddress: p.placeAddress || r?.address.split(',').slice(0, 3).join(',') || '', mapsUrl: p.mapsUrl || (r?.placeId ? placeLink(r.name, r.placeId) : '') }))} />
         <Field label="Link" span><input {...bind('link')} placeholder="https://" inputMode="url" /></Field>
         <Field label="Notes" span><textarea rows={3} {...bind('notes')} /></Field>
         <div className="field span sub-h"><span>{placed ? 'On this day' : 'Put it on a day (optional)'}</span></div>
@@ -265,12 +270,34 @@ export function DayForm({ date, info, onSave, onReset, onClose }: {
 }
 
 /** Paste a Google Maps link (Share → Copy link). The name and position are read from it where possible. */
-export function MapsLinkField({ value, onChange }: { value: string; onChange: (url: string, parsed: ReturnType<typeof parseMapsUrl>) => void }) {
+export function MapsLinkField({ value, onChange, findWith = '', near, onLocated }: {
+  value: string; onChange: (url: string, parsed: ReturnType<typeof parseMapsUrl>) => void;
+  /** For a link with no position (short share links): the name and area to look it up with, and where to put what's found. */
+  findWith?: string; near?: Pos; onLocated?: (pos: NonNullable<Pos>, r: GeoResult) => void;
+}) {
   const parsed = value ? parseMapsUrl(value) : null;
   const bad = !!value.trim() && !parsed;
+  const [found, setFound] = useState('');
+  const looked = useRef('');
+  const initial = useRef(value); // the link the editor opened with: not looked up again
+  // A newly pasted link without a position: find it on Google once (by its place id, else by name), shortly after pasting.
+  useEffect(() => {
+    if (!parsed || parsed.lat != null || !onLocated || !hasGoogle() || !navigator.onLine) return;
+    if (value === initial.current || looked.current === parsed.mapsUrl || (!parsed.googlePlaceId && !findWith.trim())) return;
+    const t = setTimeout(async () => {
+      looked.current = parsed.mapsUrl;
+      setFound('Finding its map position…');
+      try {
+        const r = await locatePlace({ placeId: parsed.googlePlaceId, query: parsed.name || findWith, near });
+        if (r) { onLocated({ lat: r.lat, lng: r.lng, placeId: r.placeId }, r); setFound(`Map position found: ${r.name}${r.address ? `, ${r.address.split(',').slice(0, 2).join(',')}` : ''}. Not right? Use Find on map.`); }
+        else setFound('Couldn’t find its map position: use Find on map below.');
+      } catch { setFound('Couldn’t look up its map position: use Find on map below.'); }
+    }, 700);
+    return () => clearTimeout(t);
+  }, [parsed?.mapsUrl, findWith]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Field label="Google Maps link (optional)" span
-      hint={bad ? 'That doesn’t look like a Google Maps link' : parsed ? (parsed.lat != null ? 'Linked, with its map position' : 'Linked') : 'In Google Maps: Share → Copy link, then paste here'}>
+      hint={bad ? 'That doesn’t look like a Google Maps link' : found && parsed ? found : parsed ? (parsed.lat != null ? 'Linked, with its map position' : 'Linked') : 'In Google Maps: Share → Copy link, then paste here (or use Find on map: the link fills in)'}>
       <span className="row gap">
         <input className="grow" value={value} inputMode="url" placeholder="https://maps.app.goo.gl/…"
           onChange={(e) => { const v = e.target.value; onChange(v, parseMapsUrl(v)); }} />

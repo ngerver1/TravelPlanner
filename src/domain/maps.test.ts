@@ -44,3 +44,12 @@ describe('making links', () => {
     expect(directionsLink([])).toBeNull();
   });
 });
+
+import { placeLink } from './maps';
+describe('a link to the place found with Find on map', () => {
+  it('opens that exact place, and reads back its place id', () => {
+    const u = placeLink('Rusutsu Onsen', 'ChIJabc123');
+    expect(u).toBe('https://www.google.com/maps/search/?api=1&query=Rusutsu+Onsen&query_place_id=ChIJabc123');
+    expect(parseMapsUrl(u)).toMatchObject({ googlePlaceId: 'ChIJabc123', name: 'Rusutsu Onsen' });
+  });
+});

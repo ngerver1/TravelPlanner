@@ -59,6 +59,11 @@ export function mapsLink(place: Place | undefined, title: string, area?: string)
   return `https://www.google.com/maps/search/?${p}`;
 }
 
+/** A Google Maps link to one exact place (from a place found with Find on map). */
+export function placeLink(name: string, placeId: string): string {
+  return `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: name || 'place', query_place_id: placeId })}`;
+}
+
 /** Most waypoints a Maps directions link accepts. */
 export const MAX_WAYPOINTS = 9;
 

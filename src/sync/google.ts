@@ -77,6 +77,25 @@ export async function localFromGooglePlaces(q: { placeId?: string; query: string
   } catch (e) { throw fail(e); }
 }
 
+/**
+ * Where a pasted Google Maps link points, when the link itself has no position (short "maps.app.goo.gl" links):
+ * the place by its id if the link has one, else the best match for its name and area. One request.
+ */
+export async function locatePlace(q: { placeId?: string; query: string; near?: { lat: number; lng: number } | null }): Promise<GeoResult | null> {
+  try {
+    const { Place } = await places();
+    if (q.placeId) {
+      const p = new Place({ id: q.placeId });
+      await p.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] });
+      return p.location ? { name: p.displayName || '', address: p.formattedAddress || '', lat: p.location.lat(), lng: p.location.lng(), placeId: q.placeId } : null;
+    }
+    if (!q.query.trim()) return null;
+    const { places: list } = await Place.searchByText({ textQuery: q.query, fields: ['id', 'displayName', 'formattedAddress', 'location'], maxResultCount: 1, ...bias(q.near) });
+    const p = list[0];
+    return p?.location ? { name: p.displayName || '', address: p.formattedAddress || '', lat: p.location.lat(), lng: p.location.lng(), placeId: p.id } : null;
+  } catch (e) { throw fail(e); }
+}
+
 /** Settings → Test: one search, to see the key works from this site. */
 export async function testGoogleKey(): Promise<string> {
   const r = await searchPlaces('Tokyo Station');
