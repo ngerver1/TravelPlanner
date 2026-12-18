@@ -21,6 +21,7 @@ import { LocalCardProvider } from './components/LocalCard';
 import { setTripGoogleKey } from './sync/google';
 import { NavIcon } from './components/NavIcons';
 import { TodayPage } from './views/Today';
+import { PrintPage } from './views/PrintView';
 import { exportJson } from './domain/normalize';
 import { FlightView, StayView, TransportView } from './components/BookingViews';
 import { TransportForm, type LegDraft } from './components/TransportForm';
@@ -591,7 +592,8 @@ export default function App() {
         {page === 'settings' && sync.inbox.length > 0 && (
           <button className="more-inbox" onClick={() => navTo({ page: 'inbox' })}><Icon name="inbox" /> <b>Inbox</b> · {sync.inbox.length} email{sync.inbox.length > 1 ? 's' : ''} with bookings to review <span className="grow" />›</button>
         )}
-        {page === 'settings' && <SettingsPage doc={doc} toast={toast} onGoogleKey={setGoogleKey} onCheckUpdate={appUpdate.check} theme={theme} onTheme={setTheme} sync={sync} status={syncText} statusOk={storageOk} onImport={(d) => { replace(d); toast('Trip imported', true); }} />}
+        {page === 'print' && <PrintPage doc={doc} dv={dv} onBack={() => navTo({ page: 'settings' })} />}
+        {page === 'settings' && <SettingsPage doc={doc} onPrint={() => navTo({ page: 'print' })} toast={toast} onGoogleKey={setGoogleKey} onCheckUpdate={appUpdate.check} theme={theme} onTheme={setTheme} sync={sync} status={syncText} statusOk={storageOk} onImport={(d) => { replace(d); toast('Trip imported', true); }} />}
       </main>
 
       <nav className="bottombar" aria-label="Menu">
@@ -601,7 +603,7 @@ export default function App() {
           <span className="bi"><NavIcon name="bookings" />{dv.stats.none + dv.stats.noTransport ? <em className="badge bad">{dv.stats.none + dv.stats.noTransport}</em> : null}</span><span>Bookings</span>
         </button>
         <button className={page === 'locations' || page === 'location' ? 'on' : ''} onClick={() => navTo({ page: 'locations' })}><span className="bi"><NavIcon name="location" /></span><span>Places</span></button>
-        <button className={page === 'settings' || page === 'inbox' ? 'on' : ''} onClick={() => navTo({ page: 'settings' })}>
+        <button className={page === 'settings' || page === 'inbox' || page === 'print' ? 'on' : ''} onClick={() => navTo({ page: 'settings' })}>
           <span className="bi"><NavIcon name="more" />{sync.inbox.length ? <em className="badge">{sync.inbox.length}</em> : null}</span><span>More</span>
         </button>
       </nav>

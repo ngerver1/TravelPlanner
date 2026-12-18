@@ -826,3 +826,44 @@ a.btn{text-decoration:none;color:inherit}
 .mv-place span.code{letter-spacing:.04em}
 .lp-code{display:flex;flex-direction:column;gap:2px}
 .lp-code input{width:62px;text-transform:uppercase;font-weight:700;letter-spacing:.06em;text-align:center}
+
+/* Printable itinerary (#print): looks like paper on screen; only the itinerary prints. */
+.print-bar{margin-bottom:14px}
+.print-opts{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 12px}
+.print-opts .check{display:flex;align-items:center;gap:6px}
+.itin{background:#fff;color:#111;border:1px solid var(--line);border-radius:10px;padding:22px 20px;font-size:13px;line-height:1.4}
+.itin svg{color:#444}
+.itin-head h1{font-size:22px;margin:0 0 2px}
+.itin-head p{margin:0 0 10px;color:#555}
+.itin h2{font-size:15px;margin:18px 0 6px;padding-bottom:4px;border-bottom:1.5px solid #222}
+.itin h2>span:first-child{display:inline-block;background:#222;color:#fff;border-radius:4px;padding:0 6px;margin-right:4px;font-size:12px;vertical-align:1px}
+.itin-place{font-weight:500;color:#444}
+.itin-lines,.itin-book,.itin-tasks{list-style:none;margin:0;padding:0}
+.itin-lines li,.itin-book li{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid #e5e5e5;break-inside:avoid}
+.itin-time{flex:0 0 44px;font-weight:600;font-variant-numeric:tabular-nums}
+.itin-when{flex:0 0 150px;font-weight:600;font-variant-numeric:tabular-nums}
+.itin-ico{flex:0 0 16px;line-height:0;padding-top:2px}
+.itin-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.itin-detail{color:#444;overflow-wrap:anywhere}
+.itin-local{font-size:14px;color:#111}
+.itin-status{font-size:11px;font-weight:600;color:#8a5a00;text-transform:uppercase;letter-spacing:.03em}
+.itin-muted{color:#666;margin:4px 0}
+.itin-tasks{margin-top:6px}
+.itin-tasks li{display:flex;align-items:center;gap:6px;padding:2px 0}
+.itin-tasks li.done{color:#777;text-decoration:line-through}
+.itin-box{width:11px;height:11px;border:1.3px solid #333;border-radius:2px;flex:0 0 auto}
+.itin-notes{white-space:pre-wrap;background:#f5f5f5;border-radius:6px;padding:6px 8px;margin:6px 0}
+.itin-night{margin:6px 0 0;display:flex;align-items:center;gap:5px}
+.itin-day{break-inside:avoid-page}
+@media (max-width:520px){.itin{padding:16px 12px}.itin-when{flex-basis:96px}}
+@media print{
+  @page{margin:14mm 12mm}
+  html,body{background:#fff !important}
+  .page-print .top,.page-print .bottombar,.page-print .no-print,.page-print .toast,.page-print .update-bar,.page-print main>:not(.print-page){display:none !important}
+  .page-print main{padding:0 !important;max-width:none}
+  .page.print-page{max-width:none}
+  .itin{border:0;border-radius:0;padding:0;font-size:11pt}
+  .itin.per-page .itin-day{break-before:page}
+  .itin h2{break-after:avoid}
+  .itin-lines li,.itin-book li{border-color:#ccc}
+}

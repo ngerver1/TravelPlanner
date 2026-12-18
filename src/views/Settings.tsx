@@ -26,8 +26,8 @@ export function downloadJson(filename: string, json: string, type = 'application
 export const exportName = (doc: TripDoc, suffix = '') =>
   `${(doc.trip.name || 'trip').replace(/[^\w-]+/g, '-').toLowerCase()}${suffix}-${todayStr()}.json`;
 
-export function SettingsPage({ doc, onImport, toast, status, statusOk, theme, onTheme, sync, onGoogleKey, onCheckUpdate }: {
-  doc: TripDoc; onImport: (d: TripDoc) => void; onGoogleKey: (key: string | undefined) => void;
+export function SettingsPage({ doc, onPrint, onImport, toast, status, statusOk, theme, onTheme, sync, onGoogleKey, onCheckUpdate }: {
+  doc: TripDoc; onPrint: () => void; onImport: (d: TripDoc) => void; onGoogleKey: (key: string | undefined) => void;
   onCheckUpdate: () => Promise<'found' | 'latest' | 'offline' | 'unsupported'>; toast: (m: string) => void; status: string; statusOk: boolean; theme: Theme; onTheme: (t: Theme) => void; sync: Sync;
 }) {
   const hasKey = !!doc.settings?.googleMapsKey;
@@ -72,6 +72,9 @@ export function SettingsPage({ doc, onImport, toast, status, statusOk, theme, on
       <h4>Sync between devices</h4>
       <SyncSettings sync={sync} doc={doc} />
       {!statusOk && <p className="alert bad small">{status}</p>}
+      <h4>Printable itinerary</h4>
+      <p className="muted small">Every day with times, booking references, addresses and local names, ready to save as a PDF or print. Handy as a backup if your phone is flat.</p>
+      <div className="row gap"><button className="btn" onClick={onPrint}>Open printable itinerary</button></div>
       <h4>Back up (export)</h4>
       <div className="row gap wrap">
         <button className="btn primary" onClick={() => { downloadJson(exportName(doc), json); toast('Exported'); }}>Download JSON</button>

@@ -10,6 +10,7 @@ export type Route =
   | { page: 'stays' }
   | { page: 'flights' }
   | { page: 'settings' }
+  | { page: 'print' }
   | { page: 'costs' }
   | { page: 'inbox' }
   | { page: 'today'; which?: 'tomorrow' };
@@ -25,6 +26,7 @@ export function parseRoute(hash: string): Route {
     case 'stays': return { page: 'stays' };
     case 'flights': case 'travel': return { page: 'flights' };
     case 'settings': return { page: 'settings' };
+    case 'print': return { page: 'print' };
     case 'costs': case 'budget': return { page: 'costs' };
     case 'inbox': return { page: 'inbox' };
     case 'today': return arg === 'tomorrow' ? { page: 'today', which: 'tomorrow' } : { page: 'today' };

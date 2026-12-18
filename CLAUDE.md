@@ -50,7 +50,7 @@ that path open (see *Future: public version* below).
 ### Where things stand (update this when it changes)
 
 Seams that already exist:
-- `src/domain/*`: pure logic (derive, plan, money, inbox reading, local names, today, weather parsing, normalize/migrate).
+- `src/domain/*`: pure logic (derive, plan, money, inbox reading, local names, today, printable itinerary, weather parsing, normalize/migrate).
 - `src/sync/*`: every network/storage call lives here: `gist.ts` (GitHub Gist API), `useSync.ts` (sync loop),
   `local.ts` (localStorage), `google.ts` (Maps JS + Places), `weather.ts` (Open-Meteo), `rates.ts` (Frankfurter).
 - `src/sync/decide.ts`: pure sync decisions (`decide`, `diverged`, `restoreDropped`), tested.
