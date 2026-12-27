@@ -292,11 +292,13 @@ export default function App() {
         ...(note ? { notes: [m.v.notes, note].filter(Boolean).join('\n') } : {}) } };
     }
     if (m.type === 'item') {
-      const ref = [b.conf && `Ref ${b.conf}`, b.partySize && `${b.partySize} people`, b.cancelBy].filter(Boolean).join(' · ');
+      const extra = [b.partySize && `${b.partySize} people`, b.cancelBy].filter(Boolean).join(' · ');
+      const ref = [b.conf && `Ref ${b.conf}`, extra].filter(Boolean).join(' · ');
       const loc = m.v.locationName || guessLoc(`${b.city || ''} ${b.address || ''}`) || b.city || (b.date ? dv.info[b.date]?.endLoc?.name : '') || '';
       return { ...m, v: { ...m.v, status: 'booked', ...defined({ title: m.v.title || b.name, placeAddress: b.address, date: b.date, time: b.time, locationName: loc, link: b.link, mapsUrl: b.mapsUrl, localName: b.localName, localAddress: b.localAddress, phone: b.phone }),
         ...(b.time ? { meal: mealFromTime(b.time) } : {}), ...(b.price ? { price: fromMoney(b.price, home) } : {}),
-        ...(ref ? (m.v.kind === 'restaurant' ? { booking: [m.v.booking, ref].filter(Boolean).join(' · ') } : { notes: [m.v.notes, ref].filter(Boolean).join('\n') }) : {}) } };
+        ...(m.v.kind === 'restaurant' ? (ref ? { booking: [m.v.booking, ref].filter(Boolean).join(' · ') } : {})
+          : { ...(b.conf ? { booking: b.conf } : {}), ...(extra && !m.v.notes.includes(extra) ? { notes: [m.v.notes, extra].filter(Boolean).join('\n') } : {}) }) } };
     }
     return m;
   });
@@ -421,14 +423,14 @@ export default function App() {
       if (f.kind === 'activity') {
         it.category = f.category; it.size = f.size;
         if (f.size === 'full' && f.includesEvening) it.includesEvening = true; else delete it.includesEvening;
-        delete it.meals; delete it.cuisine; delete it.booking;
+        delete it.meals; delete it.cuisine;
         if (f.size === 'full' && it.placements[0]?.slot) it.placements[0].slot = 'morning';
       } else {
         delete it.category; delete it.size; delete it.includesEvening;
         if (f.meals.length) it.meals = f.meals; else delete it.meals;
         if (f.cuisine.trim()) it.cuisine = f.cuisine.trim(); else delete it.cuisine;
-        if (f.booking.trim()) it.booking = f.booking.trim(); else delete it.booking;
       }
+      if (f.booking.trim()) it.booking = f.booking.trim(); else delete it.booking;
 
       // The placement being edited
       const ref: Ref = { itemId: it.id, pi: f.pi < it.placements.length ? f.pi : -1 };

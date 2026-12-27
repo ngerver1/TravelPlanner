@@ -210,6 +210,7 @@ export function normalizeDoc(raw: unknown): TripDoc {
     if (optStr(i.notes)) item.notes = str(i.notes);
     const price = normMoney(i.price) ?? (optStr(i.cost) ? parseCost(str(i.cost), home) : null);
     if (price) item.price = price;
+    if (optStr(i.booking)) item.booking = str(i.booking);
     if (i.mustDo === true) item.mustDo = true;
     if (i.done === true) item.done = true;
     if (kind === 'activity') {
@@ -220,7 +221,6 @@ export function normalizeDoc(raw: unknown): TripDoc {
       const meals = arr(i.meals).filter((m): m is Meal => MEALS.includes(m as Meal));
       if (meals.length) item.meals = [...new Set(meals)];
       if (optStr(i.cuisine)) item.cuisine = str(i.cuisine);
-      if (optStr(i.booking)) item.booking = str(i.booking);
     }
     for (const p of arr(i.placements)) {
       if (!obj(p)) continue;

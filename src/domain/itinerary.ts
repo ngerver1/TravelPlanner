@@ -97,7 +97,7 @@ function line(r: AgendaRow, dv: Derived, o: ItinOptions): ItinLine {
   return {
     ...base, icon: it.kind === 'restaurant' ? 'restaurant' : it.category || 'other', status: it.status, local: localLines(it.local),
     title: (it.mustDo ? '★ ' : '') + (it.title || 'Untitled'),
-    details: [join([p.meal ? MEAL_LABEL[p.meal] : p.slot ? SLOT_LABEL[p.slot] : '', where, it.booking, it.phone, price(it.price)]), it.place?.address, note(it.notes)].filter((s): s is string => !!s),
+    details: [join([p.meal ? MEAL_LABEL[p.meal] : p.slot ? SLOT_LABEL[p.slot] : '', where, it.kind === 'activity' ? ref(it.booking) : it.booking, it.phone, price(it.price)]), it.place?.address, note(it.notes)].filter((s): s is string => !!s),
   };
 }
 

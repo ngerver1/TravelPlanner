@@ -158,7 +158,7 @@ function AgendaLine({ r, dv, actions, past, now }: { r: AgendaRow; dv: Derived; 
     const it = r.item, p = r.placement;
     icon = <ItemIcon item={it} />;
     title = <>{it.mustDo && <span className="ic-star">★</span>}{it.title || 'Untitled'}</>;
-    sub = [p.meal ? MEAL_LABEL[p.meal] : p.slot ? SLOT_LABEL[p.slot] : 'Any time', it.place?.name && it.place.name !== it.title ? it.place.name : '', it.booking].filter(Boolean).join(' · ');
+    sub = [p.meal ? MEAL_LABEL[p.meal] : p.slot ? SLOT_LABEL[p.slot] : 'Any time', it.place?.name && it.place.name !== it.title ? it.place.name : '', it.booking && (it.kind === 'activity' ? `Ref ${it.booking}` : it.booking)].filter(Boolean).join(' · ');
     local = cardFor(it.place?.name || it.title, it.local, { phone: it.phone, pos: it.place?.lat != null ? { lat: it.place.lat, lng: it.place.lng! } : null, context: area(it.locationId) });
     open = () => actions.viewItem(it, r.pi);
     status = <StatusPill small value={it.status} onChange={(s) => actions.patchItem(it.id, { status: s })} />;

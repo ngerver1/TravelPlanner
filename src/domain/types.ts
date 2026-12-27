@@ -105,6 +105,8 @@ export interface Item {
   status: Status;
   mustDo?: boolean;
   done?: boolean;
+  /** Things to do: the confirmation number. Places to eat: free text, e.g. "19:00, ref 1234". */
+  booking?: string;
   // activities only
   category?: ActivityCategory;
   size?: ItemSize;
@@ -112,7 +114,6 @@ export interface Item {
   // restaurants only
   meals?: Meal[];
   cuisine?: string;
-  booking?: string;
   placements: Placement[]; // activities: 0 or 1; restaurants: any number
 }
 

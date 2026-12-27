@@ -11,7 +11,7 @@ import { ModeIcon } from './Icons';
 import { itemIcon, sizeLabel } from './ItemCard';
 import { LocChip, Modal, StatusPill, type ColorOf } from './ui';
 import { LocalButton, cardFor } from './LocalCard';
-import { LocalRow, PhoneRow } from './BookingViews';
+import { Conf, LocalRow, PhoneRow } from './BookingViews';
 
 /** Turn web addresses in text into links. */
 export function Linkified({ text }: { text: string }) {
@@ -88,7 +88,7 @@ export function ItemView({ item, location, colorOf, onEdit, onMove, onStatus, on
         {item.price && <Row label="Cost">{fmtPrice(item.price)}</Row>}
         {item.cuisine && <Row label="Cuisine">{item.cuisine}</Row>}
         {item.meals?.length ? <Row label="Good for">{item.meals.map((m) => MEAL_LABEL[m]).join(', ')}</Row> : null}
-        {item.booking && <Row label="Booking"><Linkified text={item.booking} /></Row>}
+        {item.booking && (item.kind === 'activity' ? <Row label="Confirmation"><Conf value={item.booking} /></Row> : <Row label="Booking"><Linkified text={item.booking} /></Row>)}
         {webHref(item.link) && <Row label="Link"><a href={webHref(item.link)} target="_blank" rel="noreferrer" className="iv-url">{item.link}</a></Row>}
         {item.notes && <Row label="Notes"><span className="pre"><Linkified text={item.notes} /></span></Row>}
       </div>

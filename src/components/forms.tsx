@@ -171,6 +171,7 @@ export function ItemForm({ initial, trip, onSave, onDelete, onClose, onMove }: {
               <button type="button" key={k} className={f.category === k ? 'on' : ''} onClick={() => set('category', k)}><CatIcon cat={k} /> {CATEGORIES[k].label}</button>
             ))}</div>
           </Field>
+          <Field label="Confirmation #"><input {...bind('booking')} /></Field>
         </>) : (<>
           <Field label="Good for" span hint="Leave all off if it suits any meal">
             <div className="seg">{MEALS.map((m) => (
