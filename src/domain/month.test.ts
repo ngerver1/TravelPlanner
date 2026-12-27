@@ -28,18 +28,30 @@ describe('month view layout', () => {
 
 import { locationRuns } from './month';
 describe('place names in the calendar stripe', () => {
-  it('one name per run of days in the same place, per week', () => {
-    const where: Record<string, { id: string; name: string } | null> = {
-      '2027-01-18': null, '2027-01-19': null, '2027-01-20': null, '2027-01-21': null,
-      '2027-01-22': { id: 'hk', name: 'Hong Kong' }, '2027-01-23': { id: 's', name: 'Sapporo' }, '2027-01-24': { id: 'r', name: 'Rusutsu' },
-    };
-    expect(locationRuns(Object.keys(where), (d) => where[d])).toEqual([
-      { from: 9, to: 11, id: 'hk', name: 'Hong Kong' }, { from: 11, to: 13, id: 's', name: 'Sapporo' }, { from: 13, to: 15, id: 'r', name: 'Rusutsu' }]);
-    const r = { id: 'r', name: 'Rusutsu' };
-    expect(locationRuns(['a', 'b', 'c', 'd'], (d) => (d === 'c' ? null : r))).toEqual([{ from: 1, to: 5, id: 'r', name: 'Rusutsu' }, { from: 7, to: 9, id: 'r', name: 'Rusutsu' }]);
+  const hk = { id: 'hk', name: 'Hong Kong' }, sap = { id: 's', name: 'Sapporo' };
+  const stay = (a: typeof hk) => ({ stripeLoc: { a, b: null }, segments: [{ at: 'a' as const, from: 0, to: 1 }] });
+  const move = (a: { id?: string; name: string }, b: typeof hk) => ({ stripeLoc: { a, b }, segments: [{ at: 'a' as const, from: 0, to: 0.4 }, { at: 'air' as const, from: 0.4, to: 0.7 }, { at: 'b' as const, from: 0.7, to: 1 }] });
+  it('names sit on their own colour: from landing to leaving, across days', () => {
+    const days: Record<string, ReturnType<typeof move> | ReturnType<typeof stay> | undefined> = { d1: undefined, d2: move({ name: 'BNE' }, hk), d3: move(hk, sap), d4: stay(sap) };
+    expect(locationRuns(Object.keys(days), (d) => days[d])).toEqual([{ from: 1.7, to: 2.4, ...hk }, { from: 2.7, to: 4, ...sap }]);
+  });
+  it('one name while you stay put, a new one after a gap', () => {
+    expect(locationRuns(['a', 'b', 'c', 'd'], (d) => (d === 'c' ? undefined : stay(hk)))).toEqual([{ from: 0, to: 2, ...hk }, { from: 3, to: 4, ...hk }]);
+  });
+  it('a day set by hand still shows home before flying out and after flying back', () => {
+    const d = doc('2027-01-22', '2027-01-24', ['Hong Kong']), id = d.locations[0].id;
+    d.stays.push(mkStay({ name: 'Regala', locationId: id, checkIn: '2027-01-22', checkOut: '2027-01-24' }));
+    d.flights.push(flight({ from: 'BNE', to: 'HKG', depDate: '2027-01-22', depTime: '12:00', arrDate: '2027-01-22', arrTime: '18:00' }),
+      flight({ from: 'HKG', to: 'BNE', depDate: '2027-01-24', depTime: '12:00', arrDate: '2027-01-24', arrTime: '18:00' }));
+    for (const x of ['2027-01-22', '2027-01-23', '2027-01-24']) d.days[x] = { locationId: id };
+    const dv = derive(d);
+    expect(dv.info['2027-01-22'].loc?.a.name).toBe('Hong Kong'); // the day itself keeps the place you chose
+    expect(locationRuns(dv.dates, (x) => dv.info[x])).toEqual([{ from: 0.75, to: 2.5, id, name: 'Hong Kong' }]);
   });
 });
 
+import { derive } from './derive';
+import { doc, flight, stay as mkStay } from './testutil';
 import { placeCode, suggestCode } from './locations';
 import { normalizeDoc } from './normalize';
 describe('3-letter place codes (optional)', () => {

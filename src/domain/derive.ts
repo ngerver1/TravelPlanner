@@ -61,6 +61,8 @@ export interface DayInfo {
   loc: DayLoc | null;
   /** Where you end the day (for colouring): tonight's stay, else the place you travel to, else where you are. */
   endLoc: LocRef | null;
+  /** The two ends `segments` refers to. Usually `loc`, but a day set by hand to one place still shows where its flight or transport leaves from or lands. */
+  stripeLoc: { a: LocRef; b: LocRef | null } | null;
   /** How the day splits between places, as fractions of the day (00:00 → 24:00), from flight times. */
   segments: DaySegment[];
   auto: { a: LocRef; b: LocRef | null } | null;
@@ -235,9 +237,11 @@ export function derive(doc: TripDoc): Derived {
       : stayLoc && (sameLoc(c.loc.a, { id: stayLoc.id, name: stayLoc.name }) || sameLoc(c.loc.b, { id: stayLoc.id, name: stayLoc.name })) ? { id: stayLoc.id, name: stayLoc.name }
       : c.loc.b?.id ? c.loc.b : c.loc.a.id ? c.loc.a : c.loc.b ?? c.loc.a;
     const lastOut = validStays.filter((s) => s.checkOut === d).map((s) => s.checkOutTime).filter(Boolean).sort().pop();
+    const moves = c.dep.length || c.arr.length || c.legDep.length || c.legArr.length;
+    const stripeLoc = c.loc?.manual && !c.loc.b && moves && c.auto?.b && (sameLoc(c.loc.a, c.auto.a) || sameLoc(c.loc.a, c.auto.b)) ? c.auto : c.loc;
     info[d] = {
-      date: d, loc: c.loc, endLoc,
-      segments: daySegments(c.loc, [...c.dep, ...c.legDep.map(asTimed)].sort((a, b) => (a.depTime || '99').localeCompare(b.depTime || '99')), [...c.arr, ...c.legArr.map(asTimed)], d, lastOut),
+      date: d, loc: c.loc, endLoc, stripeLoc,
+      segments: daySegments(stripeLoc, [...c.dep, ...c.legDep.map(asTimed)].sort((a, b) => (a.depTime || '99').localeCompare(b.depTime || '99')), [...c.arr, ...c.legArr.map(asTimed)], d, lastOut),
       legDep: c.legDep, legArr: c.legArr, noTransport: false, auto: c.auto, tonight: c.tonight, last: c.last, dep: c.dep, arr: c.arr, plane: c.plane,
       night, entries, notes: c.dd.notes || '',
       checkIns: validStays.filter((s) => s.checkIn === d),

@@ -64,10 +64,9 @@ export function MonthView({ dv, onDay, onStay, onFlight, onAddStay, onLeg, onAdd
                     </div>,
                   ];
                 })}
-                {/* The place's name, once across its run of days, in the colour stripe. */}
-                {locationRuns(wk, (d) => { const e = inTrip(d) ? dv.info[d]?.endLoc : null; return e?.id ? { id: e.id, name: e.name } : null; }).map((r) => (
-                  <div key={'p' + r.from + r.id} className="mv-place" style={{ gridColumn: `${r.from} / ${r.to}` }} aria-hidden="true">
-                    {/* On its own colour, so it reads cleanly where the stripe changes colour (travel days). */}
+                {/* The place's name, once per stay in the week, on its own part of the colour stripe. */}
+                {locationRuns(wk, (d) => (inTrip(d) ? dv.info[d] : undefined)).map((r) => (
+                  <div key={'p' + r.from + r.id} className="mv-place" style={{ marginLeft: `${(r.from / 7) * 100}%`, width: `${((r.to - r.from) / 7) * 100}%` }} aria-hidden="true">
                     <PlaceTag name={r.name} code={dv.locById.get(r.id)?.code} useCode={tightIds.has(r.id)}
                       color={dv.locById.get(r.id) ? colorOf(dv.locById.get(r.id)!).solid : undefined} onFit={(over) => report(`${r.id}|${wk[0]}|${r.from}`, over)} />
                   </div>
@@ -133,21 +132,29 @@ const measure = (() => { let c: CanvasRenderingContext2D | null = null; return (
   return c.measureText(text).width + parseFloat(st.paddingLeft) + parseFloat(st.paddingRight);
 }; })();
 
+/** Narrower than this (px), a name would be a letter and dots: show just the colour. */
+const MIN_TAG = 30;
+
 /**
- * A place's name on its own colour. Reports whether the full name fits its run of days, so the calendar can show
+ * A place's name on its own colour, left out where there's no room for even a few letters. Reports whether the full name fits its run of days, so the calendar can show
  * the place's code (if you set one) on all of its tags, never a mix of name and code for the same place.
  */
 function PlaceTag({ name, code, useCode, color, onFit }: { name: string; code?: string; useCode: boolean; color?: string; onFit: (tooLong: boolean) => void }) {
   const ref = useRef<HTMLSpanElement>(null);
+  const [room, setRoom] = useState(true);
   useLayoutEffect(() => {
     const el = ref.current, box = el?.parentElement;
     if (!el || !box) return;
-    const check = () => onFit(measure(name, el) > box.clientWidth + 1);
+    const check = () => {
+      const ok = box.clientWidth >= MIN_TAG;
+      setRoom(ok);
+      onFit(ok && measure(name, el) > box.clientWidth + 1);
+    };
     check();
     const ro = new ResizeObserver(check);
     ro.observe(box);
     return () => ro.disconnect();
   }, [name, onFit]);
   const shown = useCode && code ? code : name;
-  return <span ref={ref} className={shown === code ? 'code' : ''} style={cssVars({ '--pc': color })} title={name}>{shown}</span>;
+  return <span ref={ref} className={shown === code ? 'code' : ''} style={{ ...cssVars({ '--pc': color }), visibility: room ? undefined : 'hidden' }} title={name}>{shown}</span>;
 }

@@ -1,6 +1,7 @@
 // Layout for the month view: full calendar months covering the trip, with stays as bars
 // (check-in midday → check-out midday) packed into lanes, and uncovered trip nights as gap bars.
 import { addDays, dow, isDate, range } from './dates';
+import type { DayInfo } from './derive';
 import type { Stay } from './types';
 
 export interface BarSpan<T> { item: T; start: string; end: string; lane: number } // start/end are the days the bar's ends sit on
@@ -50,18 +51,21 @@ export function monthBars(stays: Stay[], uncovered: { from: string; to: string }
 }
 
 /**
- * Runs of days in the same place within one calendar week, for writing the place's name once across them in the
- * calendar's colour stripe. `place(d)` is where the day ends (null: no place / outside the trip).
- * Columns are the week grid's (two per day, 1-based): a run covers `from` up to, not including, `to`.
+ * Stretches of one calendar week spent in the same place, for writing the place's name on its own part of the
+ * colour stripe. They follow the stripe exactly: from landing on one day to leaving on another, as fractions of the
+ * week in days (0 = Monday 00:00, 7 = Sunday 24:00). Time in the air, and places that aren't trip locations, are left out.
  */
-export function locationRuns(week: string[], place: (d: string) => { id: string; name: string } | null): { from: number; to: number; id: string; name: string }[] {
+export function locationRuns(week: string[], day: (d: string) => Pick<DayInfo, 'stripeLoc' | 'segments'> | undefined): { from: number; to: number; id: string; name: string }[] {
   const runs: { from: number; to: number; id: string; name: string }[] = [];
   week.forEach((d, i) => {
-    const p = place(d);
-    const last = runs[runs.length - 1];
-    if (!p) return;
-    if (last && last.id === p.id && last.to === 2 * i + 1) last.to = 2 * i + 3;
-    else runs.push({ from: 2 * i + 1, to: 2 * i + 3, id: p.id, name: p.name });
+    const x = day(d);
+    for (const s of x?.stripeLoc ? x.segments : []) {
+      const p = s.at === 'air' ? null : s.at === 'b' && x!.stripeLoc!.b ? x!.stripeLoc!.b : x!.stripeLoc!.a;
+      if (!p?.id) continue;
+      const last = runs[runs.length - 1];
+      if (last && last.id === p.id && Math.abs(last.to - (i + s.from)) < 0.002) last.to = i + s.to;
+      else runs.push({ from: i + s.from, to: i + s.to, id: p.id, name: p.name });
+    }
   });
   return runs;
 }
